@@ -46,7 +46,7 @@
                 <x-ui.field name="form.counterparty_account" :label="__('Recipient account (optional)')" autocomplete="off" placeholder="19-2000145399/0800" />
                 <div class="sm:col-span-2">
                     <x-ui.field name="form.match_text" :label="__('Text to recognize it (optional)')" autocomplete="off" />
-                    <p class="mt-1 text-xs text-slate-500">{{ __('Payee name, variable symbol or message. Used by the statement import later.') }}</p>
+                    <p class="mt-1 text-xs text-slate-500">{{ __('Payee name, variable symbol or part of the message. The import recognizes the payment by this text and the recipient account; if both are empty, it looks for the payment name.') }}</p>
                 </div>
 
                 <div class="flex gap-3 sm:col-span-2">

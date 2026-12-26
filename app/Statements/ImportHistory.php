@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Statements;
 
+use App\Enums\TransactionSource;
 use App\Models\StatementImport;
+use App\Text\SearchableText;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 final class ImportHistory
 {
@@ -19,8 +21,8 @@ final class ImportHistory
      */
     public function find(string $search, string $sort, bool $descending): Collection
     {
-        $imports = StatementImport::query()->with('bankAccount')->withCount('transactions')->get();
-        $needle = self::normalize($search);
+        $imports = StatementImport::query()->with('bankAccount')->withCount(['transactions' => fn (Builder $query) => $query->where('source', TransactionSource::Import)])->get();
+        $needle = SearchableText::normalize($search);
 
         if ($needle !== '') {
             $imports = $imports->filter(fn (StatementImport $import): bool => str_contains($this->haystack($import), $needle));
@@ -42,7 +44,7 @@ final class ImportHistory
     {
         $locale = app()->getLocale();
 
-        return self::normalize(implode(' ', [
+        return SearchableText::normalize(implode(' ', [
             $import->bankAccount->name,
             $import->bankAccount->account_number,
             $import->bank->label(),
@@ -52,10 +54,5 @@ final class ImportHistory
             $import->period_from->locale($locale)->isoFormat('MMMM YYYY'),
             $import->period_to->locale($locale)->isoFormat('MMMM YYYY'),
         ]));
-    }
-
-    private static function normalize(string $text): string
-    {
-        return Str::lower(Str::ascii(trim($text)));
     }
 }

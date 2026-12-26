@@ -13,7 +13,6 @@ use App\Models\BankAccount;
 use App\Models\Category;
 use App\Models\RecurringPayment;
 use App\Models\Transaction;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,13 +27,6 @@ class RecurringPaymentsTest extends TestCase
         parent::setUp();
 
         $this->travelTo('2026-10-20 12:00:00');
-    }
-
-    public function test_guest_is_redirected_to_login(): void
-    {
-        User::factory()->create();
-
-        $this->get(route('recurring'))->assertRedirect(route('login'));
     }
 
     public function test_it_creates_a_monthly_rent_with_a_recipient_account(): void

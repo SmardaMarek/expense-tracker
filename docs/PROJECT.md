@@ -10,13 +10,9 @@ what is left, month by month.
 
 ## Users and accounts
 
-- One profile (a single login) shared by both people. It sees all three accounts.
-- The app is **behind a login**, even though it only runs locally. There is a single user
-  account and no public registration.
-- **First run:** while no user exists, a one-time setup page creates the account (email and
-  password). It is unavailable once a user exists.
-- **Password:** changed in the app on an account page (current password required). A forgotten
-  password is reset from the command line, since a local app has no mail set up.
+- One profile shared by both people. It sees all three accounts.
+- **No login.** The app only accepts connections from the same computer, so the Windows account is
+  the protection. Removed on purpose; do not add it back unless asked.
 - Three separate bank accounts: one per person plus one **shared** account, all in that profile.
 - Every account has an **owner**: one of the two household members, or shared. The members'
   names are set on the Settings page, so nothing personal is hard-coded.
@@ -51,8 +47,8 @@ explains what a transfer is when a transfer is chosen.
 
 Detection, in order:
 1. The counterparty account number matches a registered account → transfer.
-2. No counterparty number, but an opposite-sign transaction with the same amount exists on
-   another registered account within a few days → transfer.
+2. No counterparty number, but exactly one opposite-sign transaction with the same amount exists on
+   another registered account within 3 days → transfer.
 3. Otherwise the transaction is categorized as income or expense.
 
 The user can always correct the type manually.
@@ -68,8 +64,9 @@ is reported on its own.
 2. **AI categorization.** Each transaction gets a type and a category. Incomes have
    categories too (salary, refunds, …).
 3. **Fixed items list.** The user defines recurring payments the app should expect (see below).
-4. **Manual transactions.** Add, edit and delete transactions. A manual category change
-   overrides the AI and is remembered as a rule.
+4. **Manual transactions.** Add, edit and delete transactions. A payment entered by hand is merged
+   with its bank row when the statement is imported, so it is never counted twice. A manual category change
+   overrides the AI and is reused for later payments to the same recipient.
 5. **Monthly dashboard.** Total income, total expenses, balance, income by source, top spending
    categories and merchants, fixed vs variable spending, money left after fixed costs, transfers
    between accounts, and missing fixed payments.
@@ -77,12 +74,13 @@ is reported on its own.
 
 ## Hidden payments
 
-Both people share one login, so a payment can be marked hidden (e.g. a present). A hidden
+Both people share one profile, so a payment can be marked hidden (e.g. a present). A hidden
 payment shows as "Skrytá platba": its recipient, account, variable symbol, message and note are
 not displayed or sent to the page; amount, date, account and category stay visible and count in
 all totals. It can be hidden in the import preview (eye icon per row) or at any time in the
 transaction list and form. This is privacy by courtesy, not security: anyone using the app can
-reveal it (a PIN may be added later).
+reveal it, unless the optional PIN is set in Settings. With a PIN, revealing asks for it every time;
+hiding never does. The database backup contains hidden payments in full.
 
 ## Savings and investments
 
@@ -116,9 +114,9 @@ Only **outgoing** payments are recurring payments. Incoming money is categorized
 
 Each month every item has a status: paid (showing the amount actually paid), waiting, missing
 (deadline passed), or not due. A payment counts for the right month even when it is up
-to a week early (rent for the 1st paid on the 29th) or late. For now payments are linked by hand
-("record payment" or the recurring payment field on a transaction); automatic matching comes
-with statement import.
+to a week early (rent for the 1st paid on the 29th) or late. The statement import links
+payments automatically; they can also be linked by hand ("record payment" or the recurring payment
+field on a transaction).
 
 The list is the source of truth. It drives:
 - cheaper and more consistent categorization (see below)
@@ -128,19 +126,17 @@ The list is the source of truth. It drives:
 ## Categorization pipeline
 
 1. **Transfer detection** (deterministic, see above).
-2. **Fixed item match** (deterministic): amount, date window and payee text against the list.
-   A clear match is tagged with the item and its category; no AI call.
-3. **Learned rules**: a payee already categorized before, or corrected by the user, reuses that
-   result.
-4. **AI**: everything left is sent in batches. The prompt includes the fixed items list so the AI
-   can propose "this is probably the Electricity item" when payee text or amount differ slightly.
-   The AI returns the category or fixed item with a confidence level.
+2. **Recurring payment match** (deterministic): recipient account, text, amount and date against
+   the list. A clear match is linked and gets the item's kind and category.
+3. **Earlier payments**: the latest category used for the same card merchant or counterparty
+   account is reused, so correcting a payment also teaches the app.
+4. **AI**: the remaining card merchants are sent in one prompt after the import is confirmed. Only
+   merchant and category names are sent: no amounts, account numbers, bank transfers or hidden
+   payments.
+5. **The user** picks a category for whatever is left; those payments stay uncategorized until then.
 
-Confidence handling:
-- High confidence is applied automatically.
-- Low confidence goes to a review queue.
-- A fuzzy match to a fixed item is **confirmed by the user once**; the confirmation is stored as
-  a rule and applies automatically afterwards.
+AI choices are marked "AI" until the user saves the transaction. An existing category is never
+overwritten.
 
 ## Out of scope for v1
 
@@ -158,30 +154,22 @@ Confidence handling:
 | Backend / frontend | **Laravel 13 + Livewire 4** (PHP 8.3+) | Standalone project, no Docker. Tailwind CSS 4 built with Vite; the built assets are committed, so running the app needs no Node. |
 | Database | **SQLite** | Decided. One file, no server, trivial backup. Amounts stored as integers (haléře). Can move to MySQL/PostgreSQL if the app is ever hosted. |
 | App type | Responsive web app | One codebase for phone and desktop. |
-| AI | Provider-agnostic, free option required | A small interface with the provider set in configuration (local model via Ollama, a free API tier, or OpenAI API). Batched classification returning structured JSON. |
+| AI | **Gemini API**, free tier | One prompt per import with a JSON answer, in one class (`App\Categorization\Gemini`) that is easy to replace. Key in `.env`, no billing enabled. The app works without it. |
 | Background work | No separate worker process | Import and AI categorization run in batches while the import page is open, with progress shown, so nothing extra has to be started. |
-| Excel export | PHP library, to be chosen | Decide when building the export. |
+| Excel export | **`openspout/openspout`** (MIT) | Streams `.xlsx`; no Excel needed. |
 | Charts | **Apache ECharts** (Apache-2.0), bundled through Vite | Interactive donut, trend and sankey charts; only the used modules are imported. No CDN. ApexCharts was rejected because of its 2025 licence change. |
-| Statement parsing | **PDF: ČSOB done, Air Bank next** | Deterministic parsing of the PDF text with `smalot/pdfparser` (LGPL-3.0). Every row is checked against the running balance and the opening / closing balance. One parser per bank behind `StatementParser`. |
+| Statement parsing | **PDF: ČSOB and Air Bank** | Deterministic parsing of the PDF text with `smalot/pdfparser` (LGPL-3.0). Rows are checked against the opening / closing balance, and the running balance where the bank prints one. One parser per bank behind `StatementParser`. |
 
 ## Decisions
 
 - **Currency and language:** CZK only, Czech UI.
-- **Profiles:** one profile, one login, all three accounts visible. Login is required.
+- **Profiles:** one profile without a login, all three accounts visible.
 - **Network exposure:** the app accepts requests from the same computer only, so other devices
-  on the network cannot reach it. The login protects the web interface; the SQLite file itself
-  is not encrypted.
+  on the network cannot reach it. This is what replaces a login, so it must stay
+  in place. The SQLite file is not encrypted.
 - **Hosting:** local only. The app runs on the user's own computer and is opened in the
   browser at a local address, via a bookmark or installed web app. On the maintainer's machine
-  WAMP's Apache serves it at `http://expense-tracker.local` and starts with Windows. A one-click
-  start script for other users is planned. No phone or remote access for now.
+  WAMP's Apache serves it at `http://expense-tracker.local` and starts with Windows. The app
+  is for the maintainer's household only; it will not be released to others. No phone or remote access for now.
 - **Simple usage is a priority:** starting the app must be one click or automatic. No Docker
   containers to start manually.
-
-## Open decisions
-
-1. **Air Bank statement layout.** Needs a sample PDF before its parser can be written.
-2. **AI provider.** Must be free. Local model keeps data on the machine but is heavy on a
-   personal computer; free hosted tiers receive transaction text and may use it for training.
-   Optionally strip account numbers and names before sending. Performance of local models to
-   be tested.

@@ -18,10 +18,6 @@
                 <x-ui.nav-link route="accounts">{{ __('Bank accounts') }}</x-ui.nav-link>
                 <x-ui.nav-link route="categories">{{ __('Categories') }}</x-ui.nav-link>
                 <x-ui.nav-link route="settings">{{ __('Settings') }}</x-ui.nav-link>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="text-slate-600 hover:text-slate-900">{{ __('Sign out') }}</button>
-                </form>
             </nav>
         </div>
     </header>

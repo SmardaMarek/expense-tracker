@@ -35,7 +35,7 @@ php artisan test                  # run the test suite
 vendor/bin/pint                   # fix code style
 npm run build                     # rebuild CSS/JS after changing views or classes
 php artisan migrate               # apply migrations
-php artisan app:reset-password    # set a new password for the single account
+php artisan app:reset-pin         # set or remove the PIN for hidden payments
 ```
 
 ## Architecture and conventions
@@ -54,8 +54,7 @@ php artisan app:reset-password    # set a new password for the single account
   between views.
 - Format money only through `App\Money\Amount` (parse input, format for display) so amounts look
   the same everywhere.
-- Layouts: `resources/views/layouts/app.blade.php` (signed in) and `guest.blade.php`
-  (setup and login), selected with Livewire's `#[Layout]` attribute.
+- Layout: `resources/views/layouts/app.blade.php`.
 
 ### PHP style
 - `declare(strict_types=1);` in every new PHP file.
@@ -78,16 +77,16 @@ php artisan app:reset-password    # set a new password for the single account
   `lang/cs.json`. Validation messages and attribute names go in `lang/cs/validation.php`.
 
 ### Auth
-- One account, no public registration. While no user exists, `/setup` creates it; afterwards
-  `/login`. The password is changed on the account page or with `app:reset-password`.
-- Do not add registration, multi-user features or email-based password reset.
+- There is no login. The web server must accept connections from the same computer only
+  (`Require local` in the Apache vhost, `127.0.0.1` for `artisan serve`); never loosen that.
+- Do not add accounts, registration or multi-user features.
 
 ## Testing
 
 - PHPUnit, class-based. Feature tests in `tests/Feature/<Area>/`, extending `Tests\TestCase`
   with `RefreshDatabase`. Unit tests in `tests/Unit/` only for pure logic with no framework or
   database.
-- Name tests for behavior: `test_it_rejects_a_wrong_password`.
+- Name tests for behavior: `test_it_rejects_a_wrong_pin`.
 - Cover the happy path **and** the important failure paths for every feature.
 - Use factories for data. Livewire components are tested with `Livewire::test(...)`.
 - Tests do not need built assets (`withoutVite()` is set in `Tests\TestCase`).
@@ -108,7 +107,8 @@ php artisan app:reset-password    # set a new password for the single account
 - The app runs locally and is reached only from the same computer.
 - **Hidden payments** (`transactions.is_hidden`): never show `Transaction::HIDDEN_FIELDS`
   (recipient, account, variable symbol, message, note) anywhere — lists, forms, exports, charts
-  — and never send them to the browser. Amount, date, account and category stay visible and
+  — and never send them to the browser or to AI. The linked recurring payment's name is hidden the same way in
+  transaction lists, forms and exports. Amount, date, account and category stay visible and
   count in all totals.
 - **Never commit real financial data**: statements, exports, SQLite files, `.env`. Test fixtures
   must use invented data (see `tests/Fixtures/Statements/`).
@@ -116,7 +116,8 @@ php artisan app:reset-password    # set a new password for the single account
   script that masks every letter and digit (keeping only generic banking labels) and print only
   the masked text or aggregate counts. Sample statements live in `storage/app/private/example`
   (git-ignored).
-- The only outbound network traffic allowed at runtime is to the configured AI provider.
+- The only outbound network traffic allowed at runtime is to Gemini (`App\Categorization\Gemini`), with
+  card merchant names and category names only. Tests use `Http::fake()`; stray requests fail.
 - Rely on Eloquent and query bindings; never interpolate input into raw SQL.
 
 ## Git

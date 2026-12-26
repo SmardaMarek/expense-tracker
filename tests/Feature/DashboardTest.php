@@ -11,7 +11,6 @@ use App\Models\Category;
 use App\Models\Member;
 use App\Models\RecurringPayment;
 use App\Models\Transaction;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -20,11 +19,18 @@ class DashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_the_app_opens_without_signing_in(): void
+    {
+        foreach (['dashboard', 'transactions', 'import', 'recurring', 'accounts', 'categories', 'settings'] as $page) {
+            $this->get(route($page))->assertOk();
+        }
+
+        $this->get('/login')->assertNotFound();
+    }
+
     public function test_it_prompts_to_add_accounts_when_there_are_none(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->get(route('dashboard'));
+        $response = $this->get(route('dashboard'));
 
         $response->assertSee(route('accounts'));
         $response->assertSee('Začněte přidáním bankovních účtů');
@@ -32,20 +38,18 @@ class DashboardTest extends TestCase
 
     public function test_the_prompt_disappears_once_an_account_exists(): void
     {
-        $user = User::factory()->create();
         BankAccount::factory()->create();
 
-        $response = $this->actingAs($user)->get(route('dashboard'));
+        $response = $this->get(route('dashboard'));
 
         $response->assertDontSee('Začněte přidáním bankovních účtů');
     }
 
     public function test_archived_accounts_alone_still_show_the_prompt(): void
     {
-        $user = User::factory()->create();
         BankAccount::factory()->archived()->create();
 
-        $response = $this->actingAs($user)->get(route('dashboard'));
+        $response = $this->get(route('dashboard'));
 
         $response->assertSee('Začněte přidáním bankovních účtů');
     }
@@ -53,12 +57,11 @@ class DashboardTest extends TestCase
     public function test_it_shows_the_monthly_tiles_with_czech_amounts(): void
     {
         $this->travelTo('2026-10-15 12:00:00');
-        $user = User::factory()->create();
         $account = BankAccount::factory()->create();
         Transaction::factory()->income()->forAccount($account)->create(['amount' => 4_500_000]);
         Transaction::factory()->forAccount($account)->create(['amount' => -1_234_550]);
 
-        $response = $this->actingAs($user)->get(route('dashboard'));
+        $response = $this->get(route('dashboard'));
 
         $response->assertOk();
         $response->assertSeeInOrder(['Příjmy', "45\u{00A0}000,00\u{00A0}Kč", 'Výdaje', "12\u{00A0}345,50\u{00A0}Kč", 'Bilance', "+32\u{00A0}654,50\u{00A0}Kč"], false);
@@ -166,5 +169,29 @@ class DashboardTest extends TestCase
             ->assertSee('Pravidelné platby v měsíci')
             ->assertSeeInOrder(['Nájem', 'Chybí'])
             ->assertDontSee('Pojištění');
+    }
+
+    public function test_it_lists_the_largest_recipients_without_hidden_payments(): void
+    {
+        $this->travelTo('2026-10-15 12:00:00');
+        $account = BankAccount::factory()->create();
+        Transaction::factory()->count(2)->forAccount($account)->create(['counterparty_name' => 'Pekárna Alfa', 'amount' => -10_000]);
+        Transaction::factory()->forAccount($account)->create(['counterparty_name' => 'Klenotnictví Beta', 'is_hidden' => true]);
+
+        Livewire::test(Dashboard::class)
+            ->assertSeeInOrder(['Kde jste utratili nejvíc', 'Pekárna Alfa', '2 platby', "200,00\u{00A0}Kč", 'Skryté platby nejsou zahrnuté.'])
+            ->assertDontSee('Klenotnictví Beta');
+    }
+
+    public function test_the_export_button_keeps_the_month_and_the_filter(): void
+    {
+        $this->travelTo('2026-10-15 12:00:00');
+        $account = BankAccount::factory()->create();
+
+        Livewire::test(Dashboard::class)
+            ->call('previousMonth')
+            ->set('account', (string) $account->id)
+            ->assertSee('Stáhnout Excel')
+            ->assertSeeHtml(e(route('export', ['month' => '2026-09', 'account' => $account->id])));
     }
 }

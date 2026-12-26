@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Categorization\TransactionCategorizer;
+use App\Enums\TransactionSource;
 use App\Enums\TransactionType;
 use App\Models\StatementImport;
+use App\Models\Transaction;
 use App\Money\Amount;
 use App\Statements\ImportHistory;
 use App\Statements\ImportPreview;
@@ -76,7 +79,7 @@ class StatementImports extends Component
         }
     }
 
-    public function import(StatementReader $reader, StatementImporter $importer): void
+    public function import(StatementReader $reader, StatementImporter $importer, TransactionCategorizer $categorizer): void
     {
         if ($this->statement === null) {
             return;
@@ -98,7 +101,12 @@ class StatementImports extends Component
             'imported' => $import->imported_count,
             'skipped' => $import->skipped_count,
         ]));
+        session()->flash('merged_count', $import->transactions()->where('source', TransactionSource::Manual)->count());
         session()->flash('imported_month', $import->period_from->format('Y-m'));
+
+        $result = $categorizer->categorize(Transaction::query()->where('statement_import_id', $import->id));
+        session()->flash('categorized', $result->summary());
+        session()->flash('categorization_failure', $result->failure);
     }
 
     public function deleteImport(int $id, StatementImporter $importer): void
@@ -170,18 +178,29 @@ class StatementImports extends Component
             'opening' => Amount::format($statement->openingBalance),
             'closing' => Amount::format($statement->closingBalance),
             'newCount' => $preview->newCount(),
+            'mergedCount' => $preview->mergedCount(),
+            'importedCount' => $preview->importedCount(),
             'duplicateCount' => $preview->duplicateCount(),
             'transferCount' => count(array_filter($preview->rows, fn (PreviewRow $row): bool => $row->type === TransactionType::Transfer)),
+            'recurringCount' => $preview->recurringCount(),
             'rows' => array_map(fn (PreviewRow $row): array => [
                 'key' => $row->importKey,
                 'date' => $row->transaction->transactedOn->format('j. n.'),
                 'posted' => $row->transaction->transactedOn->equalTo($row->transaction->postedOn) ? null : $row->transaction->postedOn->format('j. n.'),
-                'name' => $row->transaction->counterpartyName ?? $row->transaction->typeLabel,
-                'detail' => $row->transaction->counterpartyName === null ? $row->transaction->message : $row->transaction->typeLabel,
+                'hidden' => $row->isHidden,
+                'name' => $row->isHidden ? null : ($row->transaction->counterpartyName ?? $row->transaction->typeLabel),
+                'detail' => $row->isHidden ? null : ($row->transaction->counterpartyName === null ? $row->transaction->message : $row->transaction->typeLabel),
                 'amount' => $row->transaction->amount,
                 'type' => $row->type->value,
                 'typeLabel' => $row->type->label(),
+                'category' => $row->category()?->name,
+                'recurring' => $row->isHidden ? null : $row->recurringPayment?->name,
                 'duplicate' => $row->duplicate,
+                'status' => match (true) {
+                    $row->duplicate => __('Already imported'),
+                    $row->manual !== null => __('Merged with a manual entry'),
+                    default => __('New'),
+                },
             ], $preview->rows),
         ];
     }

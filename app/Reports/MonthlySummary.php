@@ -55,6 +55,8 @@ final class MonthlySummary
             recurring: $recurring,
             fixedExpenses: $this->recurringOverview->fixedExpenses($recurring),
             previousFixedExpenses: $this->recurringOverview->fixedExpenses($this->recurringOverview->forMonth($month->subMonth(), $filter)),
+            variableExpenseCategories: $this->categoryAmounts($currentMonth->whereNull('recurring_payment_id'), TransactionType::Expense),
+            topMerchants: TopMerchants::of($currentMonth),
         );
     }
 

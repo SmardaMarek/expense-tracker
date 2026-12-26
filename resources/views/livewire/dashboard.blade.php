@@ -21,6 +21,7 @@
             @if ($filtersActive)
                 <x-ui.button type="button" size="sm" variant="secondary" wire:click="resetFilters" class="mb-1">{{ __('Clear filters') }}</x-ui.button>
             @endif
+            <x-ui.button :href="$exportUrl" variant="secondary" class="w-full sm:ml-auto sm:w-auto">{{ __('Download Excel') }}</x-ui.button>
         </div>
 
         <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -90,10 +91,32 @@
             @endif
         </x-ui.card>
 
-        <div class="grid gap-6 lg:grid-cols-3">
+        <div class="grid gap-6 lg:grid-cols-2">
             <x-ui.card :padded="false">
                 <h2 class="border-b border-slate-200 px-4 py-3 font-semibold">{{ __('Expenses by category') }}</h2>
                 <x-dashboard.category-list :rows="$summary->expenseCategories" :charts="$charts" :empty="__('No expenses in this month.')" tone="expense" />
+            </x-ui.card>
+
+            <x-ui.card :padded="false">
+                <h2 class="border-b border-slate-200 px-4 py-3 font-semibold">{{ __('Where you spent the most') }}</h2>
+                @if ($summary->topMerchants->rows === [])
+                    <p class="px-4 py-3 text-sm text-slate-500">{{ __('No recipients to show in this month.') }}</p>
+                @else
+                    <ol class="divide-y divide-slate-100 text-sm">
+                        @foreach ($summary->topMerchants->rows as $merchant)
+                            <li wire:key="merchant-{{ $loop->index }}" class="flex items-center justify-between gap-3 px-4 py-2">
+                                <div class="min-w-0">
+                                    <div class="truncate text-slate-800" title="{{ $merchant->name }}">{{ $merchant->name }}</div>
+                                    <div class="text-xs text-slate-500">{{ trans_choice(':count payment|:count payments', $merchant->payments) }}</div>
+                                </div>
+                                <span class="shrink-0 whitespace-nowrap font-mono text-slate-700">{{ \App\Money\Amount::format($merchant->amount) }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+                @if ($summary->topMerchants->hiddenLeftOut)
+                    <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">{{ __('Hidden payments are not included.') }}</p>
+                @endif
             </x-ui.card>
 
             <x-ui.card :padded="false">

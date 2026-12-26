@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Household;
 
-use App\Livewire\Auth\ChangePassword;
 use App\Livewire\Household\Members;
 use App\Models\Member;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -18,13 +16,10 @@ class MembersTest extends TestCase
 
     public function test_settings_page_shows_household_and_password_forms(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->get(route('settings'));
+        $response = $this->get(route('settings'));
 
         $response->assertOk();
         $response->assertSeeLivewire(Members::class);
-        $response->assertSeeLivewire(ChangePassword::class);
     }
 
     public function test_it_saves_both_names(): void

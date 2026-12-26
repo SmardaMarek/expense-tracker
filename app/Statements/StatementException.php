@@ -16,7 +16,7 @@ final class StatementException extends RuntimeException
 
     public static function unsupported(): self
     {
-        return new self(__('This statement format is not supported yet. Supported banks: ČSOB.'));
+        return new self(__('This statement format is not supported yet. Supported banks: ČSOB, Air Bank.'));
     }
 
     public static function missing(string $what): self

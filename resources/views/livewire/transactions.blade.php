@@ -2,12 +2,22 @@
     <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-2xl font-semibold">{{ __('Transactions') }}</h1>
         @if ($hasAccounts && ! $form_open)
-            <x-ui.button type="button" wire:click="create">{{ __('Add transaction') }}</x-ui.button>
+            <div class="flex flex-wrap items-center gap-3">
+                @if ($canCategorize)
+                    <p wire:loading wire:target="categorize" class="text-sm text-slate-500" role="status">{{ __('Categorizing…') }}</p>
+                    <x-ui.button type="button" variant="secondary" wire:click="categorize">{{ __('Categorize automatically') }}</x-ui.button>
+                @endif
+                <x-ui.button type="button" wire:click="create">{{ __('Add transaction') }}</x-ui.button>
+            </div>
         @endif
     </div>
 
     @if (session('status'))
         <x-ui.alert>{{ session('status') }}</x-ui.alert>
+    @endif
+
+    @if (session('categorization_failure'))
+        <x-ui.alert variant="warning">{{ session('categorization_failure') }}</x-ui.alert>
     @endif
 
     @unless ($hasAccounts)
@@ -32,10 +42,12 @@
                 <x-ui.field name="form.booked_on" type="date" :label="__('Date')" />
                 <x-ui.select name="form.bank_account_id" :label="__('Bank account')" :options="$formAccountOptions" />
                 <x-ui.select name="form.category_id" :label="__('Category')" :options="$formCategoryOptions" />
-                <div>
-                    <x-ui.select name="form.recurring_payment_id" :label="__('Recurring payment')" :options="$formRecurringOptions" live />
-                    <p class="mt-1 text-xs text-slate-500">{{ __('Choosing one fills in its amount, account and category.') }}</p>
-                </div>
+                @unless ($detailsLocked)
+                    <div>
+                        <x-ui.select name="form.recurring_payment_id" :label="__('Recurring payment')" :options="$formRecurringOptions" live />
+                        <p class="mt-1 text-xs text-slate-500">{{ __('Choosing one fills in its amount, account and category.') }}</p>
+                    </div>
+                @endunless
                 @if ($detailsLocked)
                     <div class="sm:col-span-2">
                         <x-ui.alert variant="warning">{{ __('The recipient, message and note of this payment are hidden. Save it without hiding to see and edit them again.') }}</x-ui.alert>
@@ -50,8 +62,12 @@
                     <x-ui.field name="form.note" :label="__('Note')" autocomplete="off" />
                 @endif
                 <div class="sm:col-span-2">
-                    <x-ui.checkbox name="form.is_hidden" :label="__('Hide the recipient and message (amount and category stay visible)')" />
+                    <x-ui.checkbox name="form.is_hidden" :label="__('Hide the recipient and message (amount and category stay visible)')" :live="$pinGuardsForm" />
                 </div>
+
+                @if ($pinGuardsForm && ! $form->is_hidden)
+                    <x-ui.field name="form.pin" type="password" :label="__('PIN for hidden payments')" autocomplete="off" inputmode="numeric" maxlength="8" />
+                @endif
 
                 <div class="flex gap-3 sm:col-span-2">
                     <x-ui.button>{{ __('Save') }}</x-ui.button>
@@ -63,6 +79,13 @@
 
     <x-ui.card class="space-y-4">
         <x-ui.month-nav :label="$monthLabel" class="flex-wrap" />
+
+        <div class="space-y-2">
+            <x-ui.field name="search" type="search" :label="__('Search')" :placeholder="__('Name, account, message, category or amount…')" autocomplete="off" live />
+            @if ($searching)
+                <x-ui.checkbox name="all_months" :label="__('Search in all months')" live />
+            @endif
+        </div>
 
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <x-ui.select name="account" :label="__('Bank account')" :options="$accountFilterOptions" live />
@@ -78,17 +101,20 @@
 
     <x-ui.card :padded="false">
         @if ($transactions->isEmpty())
-            <p class="p-6 text-slate-600">{{ __('No transactions in this month.') }}</p>
+            <p class="p-6 text-slate-600">{{ $searching ? __('No transaction matches the search.') : __('No transactions in this month.') }}</p>
         @else
+            @if ($capped)
+                <p class="border-b border-slate-200 px-4 py-3 text-sm text-slate-600" role="status">{{ __('Showing only the :count newest matches.', ['count' => $transactions->count()]) }}</p>
+            @endif
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="bg-slate-50 text-left text-slate-600">
                         <tr>
-                            <th scope="col" class="px-4 py-3 font-medium">{{ __('Date') }}</th>
-                            <th scope="col" class="px-4 py-3 font-medium">{{ __('Description') }}</th>
-                            <th scope="col" class="px-4 py-3 font-medium">{{ __('Category') }}</th>
-                            <th scope="col" class="px-4 py-3 font-medium">{{ __('Bank account') }}</th>
-                            <th scope="col" class="px-4 py-3 text-right font-medium">{{ __('Amount') }}</th>
+                            <x-ui.sortable-header column="date" :label="__('Date')" :sort="$sort" :direction="$direction" />
+                            <x-ui.sortable-header column="description" :label="__('Description')" :sort="$sort" :direction="$direction" />
+                            <x-ui.sortable-header column="category" :label="__('Category')" :sort="$sort" :direction="$direction" />
+                            <x-ui.sortable-header column="account" :label="__('Bank account')" :sort="$sort" :direction="$direction" />
+                            <x-ui.sortable-header column="amount" :label="__('Amount')" :sort="$sort" :direction="$direction" align="right" />
                             <th scope="col" class="px-4 py-3"><span class="sr-only">{{ __('Actions') }}</span></th>
                         </tr>
                     </thead>
@@ -130,6 +156,9 @@
                                     @else
                                         {{ $transaction->category?->name ?? '—' }}
                                     @endif
+                                    @if ($transaction->category && $transaction->is_ai_categorized)
+                                        <span title="{{ __('Chosen by AI. Saving the transaction confirms it.') }}" class="ml-1 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-medium text-indigo-700">AI</span>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-slate-700">{{ $transaction->bankAccount->name }}</td>
                                 <td @class([
@@ -151,6 +180,17 @@
                                     </div>
                                 </td>
                             </tr>
+                            @if ($revealing_id === $transaction->id)
+                                <tr wire:key="reveal-{{ $transaction->id }}">
+                                    <td colspan="6" class="bg-slate-50 px-4 py-3">
+                                        <form wire:submit="reveal" x-init="$el.querySelector('input').focus()" class="flex flex-wrap items-end justify-end gap-3">
+                                            <x-ui.field name="pin" type="password" :label="__('PIN for hidden payments')" autocomplete="off" inputmode="numeric" maxlength="8" />
+                                            <x-ui.button>{{ __('Show recipient') }}</x-ui.button>
+                                            <x-ui.button type="button" variant="secondary" wire:click="cancelReveal">{{ __('Cancel') }}</x-ui.button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endif
                         @endforeach
                     </tbody>
                 </table>

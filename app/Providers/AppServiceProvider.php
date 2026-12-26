@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Statements\Parsers\AirBankStatementParser;
 use App\Statements\Parsers\CsobStatementParser;
 use App\Statements\PdfTextExtractor;
 use App\Statements\SmalotPdfTextExtractor;
@@ -11,7 +12,6 @@ use App\Statements\StatementReader;
 use Collator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,14 +20,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PdfTextExtractor::class, SmalotPdfTextExtractor::class);
         $this->app->bind(StatementReader::class, fn ($app): StatementReader => new StatementReader(
             $app->make(PdfTextExtractor::class),
-            [new CsobStatementParser],
+            [new CsobStatementParser, new AirBankStatementParser],
         ));
     }
 
     public function boot(): void
     {
-        Password::defaults(fn (): Password => Password::min(10));
-
         Collection::macro('sortByLocale', function (string $key): Collection {
             /** @var Collection<array-key, mixed> $this */
             if (! class_exists(Collator::class)) {

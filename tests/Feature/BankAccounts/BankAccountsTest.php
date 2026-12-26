@@ -8,7 +8,6 @@ use App\Livewire\BankAccounts;
 use App\Models\BankAccount;
 use App\Models\Member;
 use App\Models\Transaction;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,23 +17,13 @@ class BankAccountsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_is_redirected_to_login(): void
-    {
-        User::factory()->create();
-
-        $response = $this->get(route('accounts'));
-
-        $response->assertRedirect(route('login'));
-    }
-
     public function test_it_lists_active_accounts_with_their_owners(): void
     {
-        $user = User::factory()->create();
         $member = Member::factory()->create(['name' => 'Marek']);
         BankAccount::factory()->ownedBy($member)->create(['name' => 'Osobní účet']);
         BankAccount::factory()->create(['name' => 'Společný účet']);
 
-        $response = $this->actingAs($user)->get(route('accounts'));
+        $response = $this->get(route('accounts'));
 
         $response->assertOk();
         $response->assertSeeInOrder(['Osobní účet', 'Marek']);
@@ -43,11 +32,10 @@ class BankAccountsTest extends TestCase
 
     public function test_row_actions_are_icon_buttons_with_accessible_labels(): void
     {
-        $user = User::factory()->create();
         BankAccount::factory()->create();
         BankAccount::factory()->archived()->create();
 
-        $response = $this->actingAs($user)->get(route('accounts'));
+        $response = $this->get(route('accounts'));
 
         $response->assertSee('aria-label="Upravit"', false);
         $response->assertSee('aria-label="Archivovat"', false);

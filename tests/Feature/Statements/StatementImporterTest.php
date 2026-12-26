@@ -6,6 +6,8 @@ namespace Tests\Feature\Statements;
 
 use App\Enums\TransactionSource;
 use App\Models\BankAccount;
+use App\Models\Category;
+use App\Models\RecurringPayment;
 use App\Models\StatementImport;
 use App\Models\Transaction;
 use App\Statements\ParsedStatement;
@@ -116,14 +118,16 @@ class StatementImporterTest extends TestCase
         app(StatementImporter::class)->preview($this->statement());
     }
 
-    public function test_manually_entered_transactions_are_not_treated_as_duplicates(): void
+    public function test_a_manually_entered_transaction_is_merged_instead_of_imported_twice(): void
     {
         $account = BankAccount::factory()->create(['account_number' => '123456789/0300']);
         Transaction::factory()->forAccount($account)->on('2026-09-02')->create(['amount' => -150_000]);
 
         $preview = app(StatementImporter::class)->preview($this->statement());
 
-        $this->assertSame(6, $preview->newCount());
+        $this->assertSame(5, $preview->newCount());
+        $this->assertSame(1, $preview->mergedCount());
+        $this->assertSame(0, $preview->duplicateCount());
     }
 
     public function test_rows_chosen_as_hidden_are_imported_hidden(): void
@@ -136,6 +140,56 @@ class StatementImporterTest extends TestCase
 
         $this->assertDatabaseHas('transactions', ['bank_reference' => '10006', 'is_hidden' => true]);
         $this->assertDatabaseHas('transactions', ['bank_reference' => '10001', 'is_hidden' => false]);
+    }
+
+    public function test_a_recurring_payment_is_linked_and_gets_its_category(): void
+    {
+        $account = BankAccount::factory()->create(['account_number' => '123456789/0300']);
+        $housing = Category::factory()->create();
+        $rent = $this->rent($account, ['category_id' => $housing->id]);
+
+        app(StatementImporter::class)->import($this->statement(), 'hash-1');
+
+        $this->assertDatabaseHas('transactions', ['bank_reference' => '10001', 'recurring_payment_id' => $rent->id, 'category_id' => $housing->id]);
+        $this->assertSame(1, Transaction::query()->whereNotNull('recurring_payment_id')->count());
+    }
+
+    public function test_an_archived_category_is_not_assigned(): void
+    {
+        $account = BankAccount::factory()->create(['account_number' => '123456789/0300']);
+        $rent = $this->rent($account, ['category_id' => Category::factory()->archived()->create()->id]);
+
+        app(StatementImporter::class)->import($this->statement(), 'hash-1');
+
+        $this->assertDatabaseHas('transactions', ['bank_reference' => '10001', 'recurring_payment_id' => $rent->id, 'category_id' => null]);
+    }
+
+    public function test_a_recurring_transfer_to_an_unregistered_account_is_imported_as_a_transfer(): void
+    {
+        $account = BankAccount::factory()->create(['account_number' => '123456789/0300']);
+        $savings = RecurringPayment::factory()->transfer()->create([
+            'bank_account_id' => $account->id,
+            'amount' => 500_000,
+            'counterparty_account' => '19-2000145399/0800',
+        ]);
+
+        app(StatementImporter::class)->import($this->statement(), 'hash-1');
+
+        $this->assertDatabaseHas('transactions', ['bank_reference' => '10005', 'type' => 'transfer', 'recurring_payment_id' => $savings->id]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function rent(BankAccount $account, array $attributes = []): RecurringPayment
+    {
+        return RecurringPayment::factory()->create([
+            'name' => 'Nájem',
+            'bank_account_id' => $account->id,
+            'amount' => 150_000,
+            'due_day' => 1,
+            ...$attributes,
+        ]);
     }
 
     private function statement(): ParsedStatement

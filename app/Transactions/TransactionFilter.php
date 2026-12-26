@@ -51,9 +51,18 @@ final readonly class TransactionFilter
      */
     public function apply(Builder $query): Builder
     {
-        return $this->applyAccountScope($query)
+        return $this->applyToAllMonths($query)
             ->where('booked_on', '>=', $this->month->toDateString())
-            ->where('booked_on', '<', $this->month->addMonth()->toDateString())
+            ->where('booked_on', '<', $this->month->addMonth()->toDateString());
+    }
+
+    /**
+     * @param  Builder<Transaction>  $query
+     * @return Builder<Transaction>
+     */
+    public function applyToAllMonths(Builder $query): Builder
+    {
+        return $this->applyAccountScope($query)
             ->when($this->type !== null, fn (Builder $q) => $q->where('type', $this->type))
             ->when($this->category === self::UNCATEGORIZED, fn (Builder $q) => $q->whereNull('category_id'))
             ->when($this->category !== null && ctype_digit($this->category), fn (Builder $q) => $q

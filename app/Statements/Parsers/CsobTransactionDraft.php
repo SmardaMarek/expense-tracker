@@ -109,6 +109,7 @@ final class CsobTransactionDraft
             counterpartyAccount: $this->counterpartyAccount,
             variableSymbol: $this->variableSymbol,
             message: $message === '' ? null : Str::limit($message, self::MAX_MESSAGE_LENGTH, ''),
+            isCardPayment: $this->place !== null,
         );
     }
 }

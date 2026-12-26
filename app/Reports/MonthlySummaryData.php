@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Reports;
 
+use App\Enums\RecurringStatus;
 use App\Recurring\RecurringState;
 
 final readonly class MonthlySummaryData
@@ -15,6 +16,7 @@ final readonly class MonthlySummaryData
      * @param  list<OwnerTotals>  $owners
      * @param  list<TrendPoint>  $trend
      * @param  list<RecurringState>  $recurring
+     * @param  list<CategoryAmount>  $variableExpenseCategories
      */
     public function __construct(
         public Totals $current,
@@ -28,7 +30,20 @@ final readonly class MonthlySummaryData
         public array $recurring = [],
         public int $fixedExpenses = 0,
         public int $previousFixedExpenses = 0,
+        public array $variableExpenseCategories = [],
+        public TopMerchants $topMerchants = new TopMerchants,
     ) {}
+
+    /**
+     * @return list<RecurringState>
+     */
+    public function dueRecurring(): array
+    {
+        return array_values(array_filter(
+            $this->recurring,
+            fn (RecurringState $state): bool => $state->status !== RecurringStatus::NotDue,
+        ));
+    }
 
     public function leftAfterFixed(): int
     {

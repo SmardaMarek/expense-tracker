@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Categorization\TransactionCategorizer;
 use App\Enums\CategoryType;
 use App\Enums\TransactionKind;
 use App\Enums\TransactionType;
@@ -15,7 +16,10 @@ use App\Models\Category;
 use App\Models\RecurringPayment;
 use App\Models\Transaction;
 use App\Money\Amount;
+use App\Transactions\PinGuard;
 use App\Transactions\TransactionFilter;
+use App\Transactions\TransactionList;
+use App\Transactions\TransactionListResult;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
@@ -28,11 +32,31 @@ class Transactions extends Component
     use FiltersByAccount;
     use NavigatesMonths;
 
+    private const ASCENDING = 'asc';
+
+    private const DESCENDING = 'desc';
+
     #[Url(except: '')]
     public string $type = '';
 
     #[Url(except: '')]
     public string $category = '';
+
+    #[Url(except: '')]
+    public string $search = '';
+
+    #[Url(except: false)]
+    public bool $all_months = false;
+
+    #[Url(except: TransactionList::DEFAULT_SORT)]
+    public string $sort = TransactionList::DEFAULT_SORT;
+
+    #[Url(except: self::DESCENDING)]
+    public string $direction = self::DESCENDING;
+
+    public ?int $revealing_id = null;
+
+    public string $pin = '';
 
     public bool $form_open = false;
 
@@ -40,7 +64,26 @@ class Transactions extends Component
 
     public function resetFilters(): void
     {
-        $this->reset('account', 'owner', 'type', 'category');
+        $this->reset('account', 'owner', 'type', 'category', 'search', 'all_months', 'sort', 'direction');
+    }
+
+    public function sortBy(string $column): void
+    {
+        if (! in_array($column, TransactionList::SORTABLE, true)) {
+            return;
+        }
+
+        $this->direction = $this->sort === $column
+            ? ($this->direction === self::ASCENDING ? self::DESCENDING : self::ASCENDING)
+            : ($column === TransactionList::DEFAULT_SORT ? self::DESCENDING : self::ASCENDING);
+        $this->sort = $column;
+    }
+
+    public function updatedSearch(): void
+    {
+        if (trim($this->search) === '') {
+            $this->all_months = false;
+        }
     }
 
     public function updatedType(): void
@@ -48,6 +91,14 @@ class Transactions extends Component
         if (! array_key_exists($this->category, $this->categoryFilterOptions())) {
             $this->category = '';
         }
+    }
+
+    public function categorize(TransactionCategorizer $categorizer): void
+    {
+        $result = $categorizer->categorize(Transaction::query()->whereKey($this->results()->transactions->pluck('id')->all()));
+
+        session()->flash('status', $result->summary());
+        session()->flash('categorization_failure', $result->failure);
     }
 
     public function create(): void
@@ -84,9 +135,9 @@ class Transactions extends Component
         }
     }
 
-    public function save(): void
+    public function save(PinGuard $guard): void
     {
-        $this->form->save();
+        $this->form->save($guard);
 
         $this->closeForm();
         session()->flash('status', __('Transaction saved.'));
@@ -100,14 +151,37 @@ class Transactions extends Component
         $this->form_open = false;
     }
 
-    public function toggleHidden(int $id): void
+    public function toggleHidden(int $id, PinGuard $guard): void
     {
         $transaction = Transaction::query()->findOrFail($id);
-        $transaction->update(['is_hidden' => ! $transaction->is_hidden]);
+        $this->cancelReveal();
 
-        if ($this->form->transaction_id === $id) {
-            $this->closeForm();
+        if ($transaction->is_hidden && $guard->isSet()) {
+            $this->revealing_id = $id;
+
+            return;
         }
+
+        $this->setHidden($transaction, ! $transaction->is_hidden);
+    }
+
+    public function reveal(PinGuard $guard): void
+    {
+        if ($this->revealing_id === null) {
+            return;
+        }
+
+        $transaction = Transaction::query()->findOrFail($this->revealing_id);
+        $guard->verify($this->pull('pin'), 'pin');
+
+        $this->cancelReveal();
+        $this->setHidden($transaction, false);
+    }
+
+    public function cancelReveal(): void
+    {
+        $this->reset('revealing_id', 'pin');
+        $this->resetValidation('pin');
     }
 
     public function delete(int $id): void
@@ -119,18 +193,20 @@ class Transactions extends Component
         }
     }
 
-    public function render(): View
+    public function render(PinGuard $guard): View
     {
-        $filter = $this->filter();
+        $results = $this->results();
+        $transactions = $results->transactions;
+        $detailsLocked = $this->form->detailsAreLocked();
 
         return view('livewire.transactions', [
-            'transactions' => $filter->apply(Transaction::query()->with(['bankAccount.member', 'category', 'recurringPayment:id,name']))
-                ->orderByDesc('booked_on')
-                ->orderByDesc('id')
-                ->get(),
+            'transactions' => $transactions,
+            'capped' => $results->capped,
+            'searching' => trim($this->search) !== '',
+            'canCategorize' => $transactions->contains(fn (Transaction $transaction): bool => $transaction->category_id === null && ! $transaction->is_hidden),
             'monthLabel' => $this->monthLabel(),
             'hasAccounts' => BankAccount::query()->active()->exists(),
-            'filtersActive' => $this->account !== '' || $this->owner !== '' || $this->type !== '' || $this->category !== '',
+            'filtersActive' => $this->account !== '' || $this->owner !== '' || $this->type !== '' || $this->category !== '' || $this->search !== '',
             'accountFilterOptions' => $this->accountFilterOptions(),
             'ownerFilterOptions' => $this->ownerFilterOptions(),
             'typeFilterOptions' => ['' => __('All kinds')] + $this->typeOptions(),
@@ -138,10 +214,31 @@ class Transactions extends Component
             'formAccountOptions' => $this->formAccountOptions(),
             'kindOptions' => $this->kindOptions(),
             'formCategoryOptions' => $this->formCategoryOptions(),
-            'formRecurringOptions' => $this->formRecurringOptions(),
-            'detailsLocked' => $this->form->detailsAreLocked(),
+            'formRecurringOptions' => $detailsLocked ? [] : $this->formRecurringOptions(),
+            'detailsLocked' => $detailsLocked,
+            'pinGuardsForm' => $detailsLocked && $guard->isSet(),
             'isTransfer' => TransactionKind::tryFrom($this->form->kind)?->isTransfer() ?? false,
         ]);
+    }
+
+    private function setHidden(Transaction $transaction, bool $hidden): void
+    {
+        $transaction->update(['is_hidden' => $hidden]);
+
+        if ($this->form->transaction_id === $transaction->id) {
+            $this->closeForm();
+        }
+    }
+
+    private function results(): TransactionListResult
+    {
+        return app(TransactionList::class)->find(
+            $this->filter(),
+            $this->search,
+            $this->all_months,
+            $this->sort,
+            $this->direction === self::DESCENDING,
+        );
     }
 
     private function filter(): TransactionFilter

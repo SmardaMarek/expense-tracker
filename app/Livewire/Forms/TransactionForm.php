@@ -12,6 +12,7 @@ use App\Models\RecurringPayment;
 use App\Models\Transaction;
 use App\Money\Amount;
 use App\Rules\ValidAmount;
+use App\Transactions\PinGuard;
 use Closure;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
@@ -44,6 +45,8 @@ class TransactionForm extends Form
 
     public bool $is_hidden = false;
 
+    public string $pin = '';
+
     public function fillFrom(Transaction $transaction): void
     {
         $this->transaction_id = $transaction->id;
@@ -52,13 +55,13 @@ class TransactionForm extends Form
         $this->kind = $transaction->kind()->value;
         $this->amount = Amount::toInput($transaction->amount);
         $this->category_id = (string) ($transaction->category_id ?? '');
-        $this->recurring_payment_id = (string) ($transaction->recurring_payment_id ?? '');
         $this->is_hidden = $transaction->is_hidden;
 
         if ($transaction->is_hidden) {
             return;
         }
 
+        $this->recurring_payment_id = (string) ($transaction->recurring_payment_id ?? '');
         $this->counterparty_name = $transaction->counterparty_name ?? '';
         $this->counterparty_account = $transaction->counterparty_account ?? '';
         $this->variable_symbol = $transaction->variable_symbol ?? '';
@@ -66,7 +69,7 @@ class TransactionForm extends Form
         $this->note = $transaction->note ?? '';
     }
 
-    public function save(): Transaction
+    public function save(PinGuard $guard): Transaction
     {
         $this->validate();
 
@@ -84,6 +87,7 @@ class TransactionForm extends Form
             'message' => self::nullIfBlank($this->message),
             'note' => self::nullIfBlank($this->note),
             'is_hidden' => $this->is_hidden,
+            'is_ai_categorized' => false,
         ];
 
         if ($this->transaction_id === null) {
@@ -93,7 +97,11 @@ class TransactionForm extends Form
         $transaction = Transaction::query()->findOrFail($this->transaction_id);
 
         if ($transaction->is_hidden) {
-            $attributes = array_diff_key($attributes, array_flip(Transaction::HIDDEN_FIELDS));
+            if (! $this->is_hidden) {
+                $guard->verify($this->pull('pin'), 'form.pin');
+            }
+
+            $attributes = array_diff_key($attributes, array_flip([...Transaction::HIDDEN_FIELDS, 'recurring_payment_id']));
         }
 
         $transaction->update($attributes);

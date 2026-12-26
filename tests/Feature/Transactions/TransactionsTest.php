@@ -13,7 +13,6 @@ use App\Models\Category;
 use App\Models\Member;
 use App\Models\RecurringPayment;
 use App\Models\Transaction;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,13 +29,36 @@ class TransactionsTest extends TestCase
         $this->travelTo('2026-10-15 12:00:00');
     }
 
-    public function test_guest_is_redirected_to_login(): void
+    public function test_uncategorized_payments_of_the_month_can_be_categorized_automatically(): void
     {
-        User::factory()->create();
+        $category = Category::factory()->create(['name' => 'Potraviny']);
+        $merchant = ['counterparty_name' => 'ALBERT PRAHA', 'is_card_payment' => true];
+        Transaction::factory()->inCategory($category)->on(now()->subMonths(2)->toDateString())->create($merchant);
+        $shown = Transaction::factory()->create($merchant);
+        $otherMonth = Transaction::factory()->on(now()->subMonths(3)->toDateString())->create($merchant);
 
-        $response = $this->get(route('transactions'));
+        Livewire::test(Transactions::class)
+            ->assertSee('Kategorizovat automaticky')
+            ->call('categorize')
+            ->assertSee('Zařazeno podle dřívějších plateb: 1')
+            ->assertDontSee('Kategorizovat automaticky');
 
-        $response->assertRedirect(route('login'));
+        $this->assertSame($category->id, $shown->refresh()->category_id);
+        $this->assertNull($otherMonth->refresh()->category_id);
+    }
+
+    public function test_saving_a_transaction_confirms_the_category_chosen_by_ai(): void
+    {
+        $transaction = Transaction::factory()->inCategory(Category::factory()->create())->create(['is_ai_categorized' => true]);
+
+        Livewire::test(Transactions::class)
+            ->assertSeeHtml('>AI</span>')
+            ->call('edit', $transaction->id)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDontSeeHtml('>AI</span>');
+
+        $this->assertFalse($transaction->refresh()->is_ai_categorized);
     }
 
     public function test_it_shows_the_current_month_by_default(): void

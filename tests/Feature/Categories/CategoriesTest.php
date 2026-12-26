@@ -10,7 +10,6 @@ use App\Enums\CategoryType;
 use App\Livewire\Categories;
 use App\Models\Category;
 use App\Models\Transaction;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -19,23 +18,13 @@ class CategoriesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_is_redirected_to_login(): void
-    {
-        User::factory()->create();
-
-        $response = $this->get(route('categories'));
-
-        $response->assertRedirect(route('login'));
-    }
-
     public function test_it_lists_categories_grouped_by_type(): void
     {
-        $user = User::factory()->create();
         Category::factory()->create(['name' => 'Potraviny']);
         Category::factory()->income()->create(['name' => 'Mzda']);
         Category::factory()->transfer()->create(['name' => 'Na spoření']);
 
-        $response = $this->actingAs($user)->get(route('categories'));
+        $response = $this->get(route('categories'));
 
         $response->assertOk();
         $response->assertSeeInOrder(['Výdaje', 'Potraviny', 'Příjmy', 'Mzda', 'Převody', 'Na spoření']);

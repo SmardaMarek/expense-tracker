@@ -19,11 +19,26 @@ final readonly class ImportPreview
 
     public function newCount(): int
     {
-        return count(array_filter($this->rows, fn (PreviewRow $row): bool => ! $row->duplicate));
+        return count(array_filter($this->rows, fn (PreviewRow $row): bool => $row->isNew()));
+    }
+
+    public function mergedCount(): int
+    {
+        return count(array_filter($this->rows, fn (PreviewRow $row): bool => $row->manual !== null));
+    }
+
+    public function importedCount(): int
+    {
+        return $this->newCount() + $this->mergedCount();
     }
 
     public function duplicateCount(): int
     {
-        return count($this->rows) - $this->newCount();
+        return count($this->rows) - $this->importedCount();
+    }
+
+    public function recurringCount(): int
+    {
+        return count(array_filter($this->rows, fn (PreviewRow $row): bool => $row->recurringPayment !== null));
     }
 }
