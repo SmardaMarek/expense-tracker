@@ -51,11 +51,18 @@
                         <li wire:key="due-{{ $state->payment->id }}" class="flex items-center justify-between gap-3 px-4 py-2.5">
                             <div class="min-w-0">
                                 <div class="truncate font-medium text-slate-900">{{ $state->payment->name }}</div>
-                                <div class="text-xs text-slate-500"><x-recurring.state-detail :state="$state" /></div>
+                                @if ($state->paidCount > 0)
+                                    <div class="text-xs text-slate-500">
+                                        @unless ($state->isRepeated()) {{ __('paid :date', ['date' => $state->paidOn?->format('j. n.')]) }} · @endunless
+                                        {{ \App\Money\Amount::format($state->paidAmount) }}
+                                    </div>
+                                @endif
                             </div>
                             <div class="flex shrink-0 flex-col items-end gap-0.5">
                                 <span class="font-mono text-slate-700">{{ \App\Money\Amount::format($state->plannedAmount()) }}</span>
-                                <x-recurring.status-badge :state="$state" />
+                                @if ($state->isPaid())
+                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{{ __('Paid') }}</span>
+                                @endif
                             </div>
                         </li>
                     @endforeach

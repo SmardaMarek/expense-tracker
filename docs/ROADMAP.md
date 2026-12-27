@@ -147,7 +147,7 @@ is never overwritten.
   a day of the week for weekly ones (stored in `due_day` as 1–7),
   optional end month, optional due day, account, category, optional
   recipient account and match text.
-- Monthly status per payment: paid (with the actual amount) or not due
+- The dashboard marks paid payments and shows the actual amount; the list itself has no status
   (`App\Recurring\RecurringOverview`, `DueSchedule`). A payment up to 7 days early or late counts
   for the right month.
 - Linked by hand: "record payment" button, or the recurring payment field on a transaction.

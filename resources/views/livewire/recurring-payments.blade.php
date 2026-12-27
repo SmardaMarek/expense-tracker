@@ -70,9 +70,6 @@
             <span>{{ __('Fixed expenses per month') }}: <b class="font-mono text-slate-900">{{ \App\Money\Amount::format($monthlyExpenses) }}</b></span>
             <span>{{ __('Regular transfers per month') }}: <b class="font-mono text-slate-900">{{ \App\Money\Amount::format($monthlyTransfers) }}</b></span>
         </div>
-        @if ($paidCount > 0)
-            <span class="text-sm font-medium text-emerald-700">{{ __('Paid') }}: {{ $paidCount }}</span>
-        @endif
     </x-ui.card>
 
     <x-ui.card :padded="false">
@@ -86,14 +83,13 @@
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('Name') }}</th>
                             <th scope="col" class="px-4 py-3 text-right font-medium">{{ __('Amount') }}</th>
                             <th scope="col" class="px-4 py-3 font-medium">{{ __('Frequency') }}</th>
-                            <th scope="col" class="px-4 py-3 font-medium">{{ __('This month') }}</th>
                             <th scope="col" class="px-4 py-3"><span class="sr-only">{{ __('Actions') }}</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($states as $state)
                             @php($payment = $state->payment)
-                            <tr wire:key="recurring-{{ $payment->id }}" @class(['text-slate-400' => ! $state->isDue()])>
+                            <tr wire:key="recurring-{{ $payment->id }}">
                                 <td class="px-4 py-3">
                                     <div class="font-medium text-slate-900">{{ $payment->name }}</div>
                                     <div class="text-xs text-slate-500">
@@ -112,10 +108,6 @@
                                     @elseif ($payment->due_day)
                                         <div class="text-xs text-slate-500">{{ __('due on day :day', ['day' => $payment->due_day]) }}</div>
                                     @endif
-                                </td>
-                                <td class="px-4 py-3">
-                                    <x-recurring.status-badge :state="$state" />
-                                    <div class="mt-0.5 text-xs text-slate-500"><x-recurring.state-detail :state="$state" /></div>
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex justify-end gap-1.5">

@@ -13,7 +13,6 @@ use App\Models\Category;
 use App\Models\RecurringPayment;
 use App\Recurring\RecordPayment;
 use App\Recurring\RecurringOverview;
-use App\Recurring\RecurringState;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
@@ -122,7 +121,6 @@ class RecurringPayments extends Component
             'hasAccounts' => BankAccount::query()->active()->exists(),
             'monthlyExpenses' => $active->where('kind', TransactionKind::Expense)->sum(fn (RecurringPayment $payment): int => $payment->monthlyEquivalent()),
             'monthlyTransfers' => $active->where('kind', TransactionKind::TransferOut)->sum(fn (RecurringPayment $payment): int => $payment->monthlyEquivalent()),
-            'paidCount' => count(array_filter($states, fn (RecurringState $state): bool => $state->isPaid())),
             'kindOptions' => collect(RecurringPayment::KINDS)->mapWithKeys(fn (TransactionKind $kind): array => [$kind->value => $kind->label()])->all(),
             'monthOptions' => collect(range(1, 12))
                 ->mapWithKeys(fn (int $month): array => [$month => CarbonImmutable::create(2000, $month, 1)->locale(app()->getLocale())->isoFormat('MMMM')])

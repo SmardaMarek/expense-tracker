@@ -11,6 +11,7 @@ use App\Models\Category;
 use App\Models\Member;
 use App\Models\RecurringPayment;
 use App\Models\Transaction;
+use App\Money\Amount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -170,6 +171,16 @@ class DashboardTest extends TestCase
             ->assertSee('Nájem')
             ->assertDontSee('Zaplaceno')
             ->assertDontSee('Pojištění');
+    }
+
+    public function test_the_recurring_card_shows_the_amount_and_day_of_a_paid_payment(): void
+    {
+        $this->travelTo('2026-10-20 12:00:00');
+        $energy = RecurringPayment::factory()->create(['name' => 'Elektřina', 'amount' => 300_000]);
+        Transaction::factory()->forRecurring($energy)->on('2026-10-15')->create(['amount' => -340_000]);
+
+        Livewire::test(Dashboard::class)
+            ->assertSeeInOrder(['Elektřina', 'zaplaceno 15. 10.', Amount::format(340_000), Amount::format(300_000), 'Zaplaceno']);
     }
 
     public function test_it_lists_the_largest_recipients_without_hidden_payments(): void

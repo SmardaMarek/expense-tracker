@@ -108,15 +108,14 @@ The user maintains a list of recurring payments ("Pravidelné platby"). Each ite
   have the month they are paid in; an optional end month
 - an optional due day, used to assign a payment made around the end of a month to the right month.
   A weekly payment has a required day of the week
-  instead and is expected on every such day of the month ("paid 2 of 4")
+  instead and is expected on every such day of the month
 - the account it is paid from, a category, an optional recipient account number (e.g. the
   landlord's) and optional match text (payee, variable symbol)
 
 Only **outgoing** payments are recurring payments. Incoming money is categorized normally.
 
-Each month an item is marked as paid (showing the amount actually paid) or as not due. An unpaid item
-has no label: statements are imported after the month ends, so "waiting" or "missing" would say
-nothing useful. A payment counts for the right month even when it is up
+The list does not track progress during the month, because statements are imported after the month
+ends. The dashboard only marks the paid ones and shows the amount actually paid. A payment counts for the right month even when it is up
 to a week early (rent for the 1st paid on the 29th) or late. A weekly payment counts for the week
 whose due day is at most 2 days ahead or 4 days back. The statement import links
 payments automatically; they can also be linked by hand ("record payment" or the recurring payment

@@ -95,7 +95,6 @@ class RecurringPaymentsTest extends TestCase
             ->call('save')
             ->assertHasNoErrors()
             ->assertSee('pátek')
-            ->assertSee('zaplaceno 0 z 5')
             ->assertSee(Amount::format(216_667));
 
         $this->assertDatabaseHas('recurring_payments', ['name' => 'Úklid', 'frequency' => 'weekly', 'due_day' => 5, 'start_month' => '2026-10-01 00:00:00']);
@@ -268,16 +267,16 @@ class RecurringPaymentsTest extends TestCase
             ->assertSee('Měsíc platby');
     }
 
-    public function test_only_paid_payments_are_labelled(): void
+    public function test_the_list_does_not_track_what_has_been_paid(): void
     {
-        $netflix = RecurringPayment::factory()->create(['name' => 'Netflix', 'due_day' => 28]);
+        $cleaning = RecurringPayment::factory()->weekly(5)->create(['name' => 'Úklid']);
+        Transaction::factory()->forRecurring($cleaning)->on('2026-10-16')->create();
 
-        $component = Livewire::test(RecurringPayments::class)
-            ->assertSee('Netflix')
+        Livewire::test(RecurringPayments::class)
+            ->assertSee('Úklid')
+            ->assertDontSee('Tento měsíc')
+            ->assertDontSee('zaplaceno')
             ->assertDontSee('Zaplaceno');
-
-        Transaction::factory()->forRecurring($netflix)->on('2026-10-19')->create();
-        $component->call('$refresh')->assertSeeInOrder(['Zaplaceno: 1', 'Netflix', 'Zaplaceno', 'zaplaceno 19. 10.']);
     }
 
     public function test_recording_a_payment_creates_a_linked_transaction(): void
@@ -294,7 +293,7 @@ class RecurringPaymentsTest extends TestCase
         Livewire::test(RecurringPayments::class)
             ->call('recordPayment', $rent->id)
             ->assertSee('Platba Nájem byla zaznamenána.')
-            ->assertSee('Zaplaceno');
+            ->assertDontSee('Zaznamenat platbu');
 
         $this->assertDatabaseHas('transactions', [
             'recurring_payment_id' => $rent->id,
