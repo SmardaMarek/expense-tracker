@@ -88,6 +88,31 @@ class BankAccountsTest extends TestCase
         $this->assertDatabaseHas('bank_accounts', ['account_number' => '19-2000145399/0800']);
     }
 
+    public function test_it_registers_an_account_that_has_only_an_iban(): void
+    {
+        Livewire::test(BankAccounts::class)
+            ->set('account_name', 'Revolut')
+            ->set('account_number', 'lt12 1000 0111 0100 1000')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('LT121000011101001000');
+
+        $this->assertDatabaseHas('bank_accounts', ['name' => 'Revolut', 'account_number' => 'LT121000011101001000']);
+    }
+
+    public function test_a_czech_iban_is_the_same_account_as_its_czech_number(): void
+    {
+        BankAccount::factory()->create(['account_number' => '19-2000145399/0800']);
+
+        Livewire::test(BankAccounts::class)
+            ->set('account_name', 'Duplicitní')
+            ->set('account_number', 'CZ65 0800 0000 1920 0014 5399')
+            ->call('save')
+            ->assertHasErrors('account_number');
+
+        $this->assertDatabaseCount('bank_accounts', 1);
+    }
+
     /**
      * @param  array<string, string>  $input
      */
@@ -116,6 +141,7 @@ class BankAccountsTest extends TestCase
         return [
             'missing name' => [['account_name' => ''], 'account_name'],
             'wrong checksum' => [['account_number' => '1234567898/0300'], 'account_number'],
+            'IBAN with a typo' => [['account_number' => 'LT12 1000 0111 0100 1001'], 'account_number'],
             'missing bank code' => [['account_number' => '1234567899'], 'account_number'],
             'unknown owner' => [['owner' => '999'], 'owner'],
         ];

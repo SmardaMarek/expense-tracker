@@ -23,6 +23,6 @@ final readonly class RecurringMatch
 
     public static function slotOf(RecurringPayment $payment, CarbonImmutable $period): string
     {
-        return $payment->id.'|'.$period->format('Y-m');
+        return $payment->id.'|'.$period->format('Y-m-d');
     }
 }

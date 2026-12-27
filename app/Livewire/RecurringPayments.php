@@ -51,6 +51,15 @@ class RecurringPayments extends Component
         $this->form->category_id = '';
     }
 
+    public function updatingFormFrequency(string $frequency): void
+    {
+        $weekly = PaymentFrequency::Weekly->value;
+
+        if (($frequency === $weekly) !== ($this->form->frequency === $weekly)) {
+            $this->form->due_day = '';
+        }
+    }
+
     public function save(): void
     {
         $this->form->save();
@@ -118,6 +127,9 @@ class RecurringPayments extends Component
             'kindOptions' => collect(RecurringPayment::KINDS)->mapWithKeys(fn (TransactionKind $kind): array => [$kind->value => $kind->label()])->all(),
             'monthOptions' => collect(range(1, 12))
                 ->mapWithKeys(fn (int $month): array => [$month => CarbonImmutable::create(2000, $month, 1)->locale(app()->getLocale())->isoFormat('MMMM')])
+                ->all(),
+            'weekdays' => collect(range(1, 7))
+                ->mapWithKeys(fn (int $day): array => [$day => CarbonImmutable::create(2024, 1, $day)->locale(app()->getLocale())->isoFormat('dddd')])
                 ->all(),
             'frequencyOptions' => collect(PaymentFrequency::cases())->mapWithKeys(fn (PaymentFrequency $frequency): array => [$frequency->value => $frequency->label()])->all(),
             'accountOptions' => $this->accountOptions(),

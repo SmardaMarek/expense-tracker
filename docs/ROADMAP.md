@@ -31,9 +31,10 @@ Goal: record money by hand and see a basic monthly total.
 
 ### 1.1 Accounts ✅
 - Bank accounts page: create, edit, archive, restore and delete. Each account has a name, an
-  owner and a Czech account number (`prefix-number/bank code`).
+  owner and a Czech account number (`prefix-number/bank code`) or an IBAN.
 - Account numbers are checked with the official checksum and stored normalized
-  (`CzechAccountNumber`), so statement counterparties can be matched later.
+  (`App\Banking\AccountNumber`), so statement counterparties can be matched later. A Czech IBAN is
+  stored as the Czech number.
 - Household members (two people) are named on the Settings page; an account belongs to one of
   them or is shared.
 - Decided: an account with transactions is archived, not deleted. The delete guard is added in
@@ -142,7 +143,8 @@ is never overwritten.
 
 ### 3.1 Recurring payments (fixed items) ✅
 - "Pravidelné platby" page: name, kind (expense or outgoing transfer), amount, frequency
-  (monthly / quarterly / half-yearly / yearly) with a payment month for non-monthly ones,
+  (weekly / monthly / quarterly / half-yearly / yearly), a payment month for quarterly and rarer ones,
+  a day of the week for weekly ones (stored in `due_day` as 1–7),
   optional end month, optional due day (missing 3 days after it), account, category, optional
   recipient account and match text.
 - Monthly status per payment: paid (with the actual amount), waiting, missing, not due

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms;
 
-use App\Banking\CzechAccountNumber;
+use App\Banking\AccountNumber;
 use App\Enums\TransactionKind;
 use App\Enums\TransactionSource;
 use App\Models\Category;
@@ -200,6 +200,6 @@ class TransactionForm extends Form
             return null;
         }
 
-        return CzechAccountNumber::parse($trimmed)?->toString() ?? $trimmed;
+        return AccountNumber::normalize($trimmed) ?? $trimmed;
     }
 }

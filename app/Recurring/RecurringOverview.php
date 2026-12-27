@@ -64,30 +64,36 @@ final class RecurringOverview
     private function state(RecurringPayment $payment, CarbonImmutable $month, Collection $transactions): RecurringState
     {
         $schedule = $payment->schedule();
-        $dueDate = $schedule->dueDate($month);
+        $periods = collect($schedule->periodsIn($month));
 
-        if (! $schedule->isDueIn($month)) {
-            return new RecurringState($payment, RecurringStatus::NotDue, 0, null, null);
+        if ($periods->isEmpty()) {
+            return new RecurringState($payment, RecurringStatus::NotDue, 0, null, null, 0, 0);
         }
 
-        $inPeriod = $transactions->filter(
-            fn (Transaction $transaction): bool => $schedule->periodFor($transaction->booked_on->toImmutable())?->equalTo($month) ?? false,
+        $periodKeys = $periods->map(fn (CarbonImmutable $period): string => $period->toDateString());
+        $paid = $transactions->toBase()
+            ->groupBy(fn (Transaction $transaction): string => $schedule->periodFor($transaction->booked_on->toImmutable())?->toDateString() ?? '')
+            ->only($periodKeys->all());
+        $payments = $paid->flatten(1);
+        $nextUnpaid = $periods->first(fn (CarbonImmutable $period): bool => ! $paid->has($period->toDateString()));
+        $dueDate = $schedule->dueDate($nextUnpaid ?? $periods->last());
+
+        return new RecurringState(
+            $payment,
+            $nextUnpaid === null ? RecurringStatus::Paid : $this->unpaidStatus($dueDate, $month),
+            abs((int) $payments->sum('amount')),
+            $dueDate,
+            $payments->max('booked_on')?->toImmutable(),
+            $periods->count(),
+            $paid->count(),
         );
+    }
 
-        if ($inPeriod->isNotEmpty()) {
-            return new RecurringState(
-                $payment,
-                RecurringStatus::Paid,
-                abs((int) $inPeriod->sum('amount')),
-                $dueDate,
-                $inPeriod->max('booked_on')?->toImmutable(),
-            );
-        }
-
+    private function unpaidStatus(?CarbonImmutable $dueDate, CarbonImmutable $month): RecurringStatus
+    {
         $deadline = $dueDate?->addDays(self::PROCESSING_DAYS) ?? $month->endOfMonth()->startOfDay();
-        $status = CarbonImmutable::today()->gt($deadline) ? RecurringStatus::Missing : RecurringStatus::Waiting;
 
-        return new RecurringState($payment, $status, 0, $dueDate, null);
+        return CarbonImmutable::today()->gt($deadline) ? RecurringStatus::Missing : RecurringStatus::Waiting;
     }
 
     /**

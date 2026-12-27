@@ -17,7 +17,8 @@ what is left, month by month.
 - Every account has an **owner**: one of the two household members, or shared. The members'
   names are set on the Settings page, so nothing personal is hard-coded.
 - An account that has transactions can be archived but not deleted, so history is kept.
-- Each account is registered with its account number, so the app can recognize its own accounts.
+- Each account is registered with its account number, so the app can recognize its own accounts. An
+  account without a Czech number (e.g. Revolut) is registered with its IBAN.
 - Dashboards can be filtered by account or by owner, or show everything combined.
 
 ## Money model
@@ -103,10 +104,11 @@ The user maintains a list of recurring payments ("Pravidelné platby"). Each ite
 - a name (Rent, Netflix, Electricity, Savings)
 - a kind: expense, or outgoing transfer (e.g. a standing order to savings)
 - an expected amount
-- a frequency (monthly, quarterly, half-yearly, yearly); non-monthly payments also have the
-  month they are paid in; an optional end month
+- a frequency (weekly, monthly, quarterly, half-yearly, yearly); quarterly and rarer payments also
+  have the month they are paid in; an optional end month
 - an optional due day (the payment shows as missing 3 days after it); without a due day it may be
-  paid any time in the month (typical for transfers)
+  paid any time in the month (typical for transfers). A weekly payment has a required day of the week
+  instead and is expected on every such day of the month ("paid 2 of 4")
 - the account it is paid from, a category, an optional recipient account number (e.g. the
   landlord's) and optional match text (payee, variable symbol)
 
@@ -114,7 +116,8 @@ Only **outgoing** payments are recurring payments. Incoming money is categorized
 
 Each month every item has a status: paid (showing the amount actually paid), waiting, missing
 (deadline passed), or not due. A payment counts for the right month even when it is up
-to a week early (rent for the 1st paid on the 29th) or late. The statement import links
+to a week early (rent for the 1st paid on the 29th) or late. A weekly payment counts for the week
+whose due day is at most 2 days ahead or 4 days back. The statement import links
 payments automatically; they can also be linked by hand ("record payment" or the recurring payment
 field on a transaction).
 

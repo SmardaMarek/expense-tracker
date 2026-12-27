@@ -5,7 +5,7 @@ return [
     'category_archived' => 'Archivovanou kategorii nelze použít.',
     'category_mismatch' => 'Kategorie neodpovídá druhu transakce.',
     'confirmed' => 'Potvrzení pole :attribute se neshoduje.',
-    'czech_account_number' => 'Pole :attribute není platné české číslo účtu.',
+    'bank_account_number' => 'Pole :attribute není platné číslo účtu ani IBAN.',
     'date_format' => 'Pole :attribute musí být platné datum.',
     'digits_between' => 'Pole :attribute musí mít :min až :max číslic.',
     'different' => 'Pole :attribute a :other se musí lišit.',

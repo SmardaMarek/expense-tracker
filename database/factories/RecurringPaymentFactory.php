@@ -36,6 +36,11 @@ class RecurringPaymentFactory extends Factory
         return $this->state(fn (): array => ['kind' => TransactionKind::TransferOut, 'due_day' => null]);
     }
 
+    public function weekly(int $weekday): static
+    {
+        return $this->state(fn (): array => ['frequency' => PaymentFrequency::Weekly, 'due_day' => $weekday, 'amount' => 50_000]);
+    }
+
     public function archived(): static
     {
         return $this->state(fn (): array => ['archived_at' => now()]);

@@ -11,6 +11,10 @@ final readonly class DueSchedule
 {
     private const EARLY_PAYMENT_DAYS = 7;
 
+    private const DAYS_IN_WEEK = 7;
+
+    private const WEEKLY_LATE_PAYMENT_DAYS = 4;
+
     private CarbonImmutable $startMonth;
 
     private ?CarbonImmutable $endMonth;
@@ -36,13 +40,43 @@ final readonly class DueSchedule
         return $this->monthsFromStart($month) % $this->frequency->months() === 0;
     }
 
-    public function dueDate(CarbonImmutable $month): ?CarbonImmutable
+    /**
+     * @return list<CarbonImmutable>
+     */
+    public function periodsIn(CarbonImmutable $month): array
     {
+        $month = $month->startOfMonth();
+
+        if (! $this->isDueIn($month)) {
+            return [];
+        }
+
+        if ($this->frequency !== PaymentFrequency::Weekly) {
+            return [$month];
+        }
+
+        $periods = [];
+        $dueDate = $month->addDays(($this->weekday() - $month->dayOfWeekIso + self::DAYS_IN_WEEK) % self::DAYS_IN_WEEK);
+
+        while ($dueDate->isSameMonth($month)) {
+            $periods[] = $dueDate;
+            $dueDate = $dueDate->addWeek();
+        }
+
+        return $periods;
+    }
+
+    public function dueDate(CarbonImmutable $period): ?CarbonImmutable
+    {
+        if ($this->frequency === PaymentFrequency::Weekly) {
+            return $period->startOfDay();
+        }
+
         if ($this->dueDay === null) {
             return null;
         }
 
-        $month = $month->startOfMonth();
+        $month = $period->startOfMonth();
 
         return $month->setDay(min($this->dueDay, $month->daysInMonth));
     }
@@ -50,6 +84,11 @@ final readonly class DueSchedule
     public function periodFor(CarbonImmutable $date): ?CarbonImmutable
     {
         $date = $date->startOfDay();
+
+        if ($this->frequency === PaymentFrequency::Weekly) {
+            return $this->weeklyPeriodFor($date);
+        }
+
         $month = $date->startOfMonth();
         $next = $month->addMonthNoOverflow();
         $previous = $month->subMonthNoOverflow();
@@ -73,6 +112,23 @@ final readonly class DueSchedule
         }
 
         return null;
+    }
+
+    private function weeklyPeriodFor(CarbonImmutable $date): ?CarbonImmutable
+    {
+        $daysLate = ($date->dayOfWeekIso - $this->weekday() + self::DAYS_IN_WEEK) % self::DAYS_IN_WEEK;
+        $dueDate = $date->subDays($daysLate);
+
+        if ($daysLate > self::WEEKLY_LATE_PAYMENT_DAYS) {
+            $dueDate = $dueDate->addWeek();
+        }
+
+        return $this->isDueIn($dueDate) ? $dueDate : null;
+    }
+
+    private function weekday(): int
+    {
+        return $this->dueDay ?? 1;
     }
 
     private function opensOn(CarbonImmutable $month): CarbonImmutable

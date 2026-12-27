@@ -55,6 +55,19 @@ class RecurringMatcherTest extends TestCase
         ]);
     }
 
+    public function test_it_recognizes_every_week_of_a_weekly_payment_once(): void
+    {
+        $cleaning = $this->payment(['frequency' => PaymentFrequency::Weekly, 'due_day' => 5, 'match_text' => 'Uklid']);
+        Transaction::factory()->forRecurring($cleaning)->on('2026-10-02')->create();
+        $on = fn (string $key, string $date): PaymentCandidate => $this->candidate($key, text: 'Uklid', date: $date);
+
+        $this->assertMatches(['b' => $cleaning, 'c' => $cleaning], [
+            $on('a', '2026-10-03'),
+            $on('b', '2026-10-09'),
+            $on('c', '2026-10-16'),
+        ]);
+    }
+
     public function test_every_filled_criterion_must_fit(): void
     {
         $this->payment(['name' => 'Nájem', 'counterparty_account' => self::LANDLORD, 'match_text' => '123456']);

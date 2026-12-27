@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Statements;
 
 use App\Categorization\TransactionCategorizer;
+use App\Enums\PaymentFrequency;
 use App\Enums\TransactionSource;
 use App\Models\BankAccount;
 use App\Models\Category;
@@ -169,6 +170,17 @@ class ManualPaymentsTest extends TestCase
 
         $this->assertNull($recorded->refresh()->import_key);
         $this->assertSame(2, Transaction::query()->where('recurring_payment_id', $rent->id)->count());
+    }
+
+    public function test_a_weekly_payment_recorded_for_the_previous_week_is_left_alone(): void
+    {
+        $weekly = $this->rent(['frequency' => PaymentFrequency::Weekly, 'due_day' => 3]);
+        $previousWeek = $this->manual('2026-08-28', self::RENT_AMOUNT, ['recurring_payment_id' => $weekly->id]);
+
+        $this->import();
+
+        $this->assertNull($previousWeek->refresh()->import_key);
+        $this->assertSame(2, $weekly->transactions()->count());
     }
 
     public function test_an_unlinked_manual_payment_gets_the_recognized_recurring_payment_and_its_category(): void

@@ -30,17 +30,24 @@
                 <x-ui.select name="form.kind" :label="__('Kind')" :options="$kindOptions" live />
                 <x-ui.field name="form.amount" :label="__('Amount (CZK)')" autocomplete="off" inputmode="decimal" placeholder="16 500" />
                 <x-ui.select name="form.frequency" :label="__('Frequency')" :options="$frequencyOptions" live />
-                @if ($form->frequency !== 'monthly')
+                @if (\App\Enums\PaymentFrequency::tryFrom($form->frequency)?->skipsMonths())
                     <div>
                         <x-ui.select name="form.payment_month" :label="__('Payment month')" :options="$monthOptions" />
                         <p class="mt-1 text-xs text-slate-500">{{ __('The month it is paid in. Quarterly and half-yearly payments repeat from it.') }}</p>
                     </div>
                 @endif
                 <x-ui.field name="form.end_month" type="month" :label="__('Until month (optional)')" />
-                <div>
-                    <x-ui.field name="form.due_day" type="number" min="1" max="31" :label="__('Due day (optional)')" />
-                    <p class="mt-1 text-xs text-slate-500">{{ __('Shown as missing 3 days after this day. Leave empty if it can be paid any time during the month.') }}</p>
-                </div>
+                @if ($form->frequency === 'weekly')
+                    <div wire:key="due-weekday">
+                        <x-ui.select name="form.due_day" :label="__('Day of the week')" :options="['' => __('— choose —')] + $weekdays" />
+                        <p class="mt-1 text-xs text-slate-500">{{ __('The day it is paid each week. Shown as missing 3 days after it.') }}</p>
+                    </div>
+                @else
+                    <div wire:key="due-day">
+                        <x-ui.field name="form.due_day" type="number" min="1" max="31" :label="__('Due day (optional)')" />
+                        <p class="mt-1 text-xs text-slate-500">{{ __('Shown as missing 3 days after this day. Leave empty if it can be paid any time during the month.') }}</p>
+                    </div>
+                @endif
                 <x-ui.select name="form.bank_account_id" :label="__('Paid from account')" :options="$accountOptions" />
                 <x-ui.select name="form.category_id" :label="__('Category')" :options="$categoryOptions" />
                 <x-ui.field name="form.counterparty_account" :label="__('Recipient account (optional)')" autocomplete="off" placeholder="19-2000145399/0800" />
@@ -104,7 +111,9 @@
                                 </td>
                                 <td class="px-4 py-3 text-slate-700">
                                     {{ $payment->frequency->label() }}
-                                    @if ($payment->due_day)
+                                    @if ($payment->frequency === \App\Enums\PaymentFrequency::Weekly)
+                                        <div class="text-xs text-slate-500">{{ $weekdays[$payment->due_day] ?? '' }}</div>
+                                    @elseif ($payment->due_day)
                                         <div class="text-xs text-slate-500">{{ __('due on day :day', ['day' => $payment->due_day]) }}</div>
                                     @endif
                                 </td>

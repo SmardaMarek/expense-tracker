@@ -13,6 +13,7 @@ use App\Models\BankAccount;
 use App\Models\Category;
 use App\Models\RecurringPayment;
 use App\Models\Transaction;
+use App\Money\Amount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -77,6 +78,45 @@ class RecurringPaymentsTest extends TestCase
         $this->assertDatabaseHas('recurring_payments', ['name' => 'Spoření', 'kind' => 'transfer_out', 'due_day' => null]);
     }
 
+    public function test_it_creates_a_weekly_payment(): void
+    {
+        BankAccount::factory()->create();
+
+        Livewire::test(RecurringPayments::class)
+            ->call('create')
+            ->set('form.name', 'Úklid')
+            ->set('form.amount', '500')
+            ->set('form.due_day', '28')
+            ->set('form.frequency', 'weekly')
+            ->assertSet('form.due_day', '')
+            ->assertSee('Den v týdnu')
+            ->assertDontSee('Měsíc platby')
+            ->set('form.due_day', '5')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('pátek')
+            ->assertSee('zaplaceno 0 z 5')
+            ->assertSee(Amount::format(216_667));
+
+        $this->assertDatabaseHas('recurring_payments', ['name' => 'Úklid', 'frequency' => 'weekly', 'due_day' => 5, 'start_month' => '2026-10-01 00:00:00']);
+    }
+
+    public function test_recording_a_weekly_payment_settles_the_earliest_unpaid_week(): void
+    {
+        $cleaning = RecurringPayment::factory()->weekly(5)->create();
+        Transaction::factory()->forRecurring($cleaning)->on('2026-10-02')->create();
+
+        $component = Livewire::test(RecurringPayments::class);
+        foreach (range(1, 4) as $ignored) {
+            $component->call('recordPayment', $cleaning->id);
+        }
+
+        $this->assertSame(
+            ['2026-10-02', '2026-10-09', '2026-10-20', '2026-10-23', '2026-10-30'],
+            $cleaning->transactions()->orderBy('booked_on')->get()->map(fn (Transaction $transaction) => $transaction->booked_on->toDateString())->all(),
+        );
+    }
+
     /**
      * @param  array<string, string>  $input
      */
@@ -108,7 +148,9 @@ class RecurringPaymentsTest extends TestCase
             'income kind' => [['kind' => 'income'], 'kind'],
             'zero amount' => [['amount' => '0'], 'amount'],
             'due day 32' => [['due_day' => '32'], 'due_day'],
-            'unknown frequency' => [['frequency' => 'weekly'], 'frequency'],
+            'unknown frequency' => [['frequency' => 'daily'], 'frequency'],
+            'weekly without a weekday' => [['frequency' => 'weekly'], 'due_day'],
+            'weekday 8' => [['frequency' => 'weekly', 'due_day' => '8'], 'due_day'],
             'end before the first payment' => [['end_month' => '2026-09'], 'end_month'],
             'yearly without a payment month' => [['frequency' => 'yearly', 'payment_month' => ''], 'payment_month'],
             'payment month 13' => [['frequency' => 'yearly', 'payment_month' => '13'], 'payment_month'],

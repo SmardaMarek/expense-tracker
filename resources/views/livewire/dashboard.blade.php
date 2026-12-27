@@ -54,7 +54,7 @@
                                 <div class="text-xs text-slate-500"><x-recurring.state-detail :state="$state" /></div>
                             </div>
                             <div class="flex shrink-0 flex-col items-end gap-0.5">
-                                <span class="font-mono text-slate-700">{{ \App\Money\Amount::format($state->payment->amount) }}</span>
+                                <span class="font-mono text-slate-700">{{ \App\Money\Amount::format($state->plannedAmount()) }}</span>
                                 <x-recurring.status-badge :status="$state->status" />
                             </div>
                         </li>

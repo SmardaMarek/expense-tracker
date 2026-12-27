@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Forms;
 
-use App\Banking\CzechAccountNumber;
+use App\Banking\AccountNumber;
 use App\Enums\PaymentFrequency;
 use App\Enums\TransactionKind;
 use App\Models\Category;
@@ -116,14 +116,16 @@ class RecurringPaymentForm extends Form
             'amount' => ['required', 'string', new ValidAmount],
             'frequency' => ['required', Rule::enum(PaymentFrequency::class)],
             'payment_month' => [
-                Rule::requiredIf(fn (): bool => $this->frequency !== PaymentFrequency::Monthly->value),
+                Rule::requiredIf(fn (): bool => PaymentFrequency::tryFrom($this->frequency)?->skipsMonths() ?? false),
                 'nullable',
                 'integer',
                 'min:1',
                 'max:'.self::MONTHS_IN_YEAR,
             ],
             'end_month' => ['nullable', 'date_format:'.self::MONTH_FORMAT],
-            'due_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'due_day' => $this->frequency === PaymentFrequency::Weekly->value
+                ? ['required', 'integer', 'min:1', 'max:7']
+                : ['nullable', 'integer', 'min:1', 'max:31'],
             'bank_account_id' => ['required', Rule::exists('bank_accounts', 'id')->where(
                 fn ($query) => $query->where(fn ($scope) => $scope
                     ->whereNull('archived_at')
@@ -158,13 +160,13 @@ class RecurringPaymentForm extends Form
 
         if ($original !== null
             && $original->frequency === $frequency
-            && ($frequency === PaymentFrequency::Monthly || $original->start_month->month === $paymentMonth)) {
+            && (! $frequency->skipsMonths() || $original->start_month->month === $paymentMonth)) {
             return $original->start_month->toImmutable()->startOfMonth();
         }
 
         $context = TransactionFilter::parseMonth($this->context_month);
 
-        if ($frequency === PaymentFrequency::Monthly) {
+        if (! $frequency->skipsMonths()) {
             return $context;
         }
 
@@ -194,6 +196,6 @@ class RecurringPaymentForm extends Form
             return null;
         }
 
-        return CzechAccountNumber::parse($trimmed)?->toString() ?? $trimmed;
+        return AccountNumber::normalize($trimmed) ?? $trimmed;
     }
 }

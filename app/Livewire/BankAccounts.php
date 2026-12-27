@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
-use App\Banking\CzechAccountNumber;
+use App\Banking\AccountNumber;
 use App\Models\BankAccount;
 use App\Models\Member;
-use App\Rules\ValidCzechAccountNumber;
+use App\Rules\ValidAccountNumber;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
@@ -53,10 +53,10 @@ class BankAccounts extends Component
         $this->validate([
             'account_name' => ['required', 'string', 'max:100'],
             'owner' => ['required', Rule::in(array_map(strval(...), array_keys($this->ownerOptions())))],
-            'account_number' => ['required', 'string', new ValidCzechAccountNumber],
+            'account_number' => ['required', 'string', new ValidAccountNumber],
         ]);
 
-        $normalizedNumber = CzechAccountNumber::parse($this->account_number)?->toString() ?? '';
+        $normalizedNumber = AccountNumber::normalize($this->account_number) ?? '';
 
         $alreadyRegistered = BankAccount::query()
             ->where('account_number', $normalizedNumber)

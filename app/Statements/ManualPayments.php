@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Statements;
 
+use App\Enums\PaymentFrequency;
 use App\Enums\TransactionSource;
 use App\Models\BankAccount;
 use App\Models\RecurringPayment;
@@ -113,9 +114,14 @@ final class ManualPayments
 
     private function recurringFits(PreviewRow $row, Transaction $transaction): bool
     {
-        return $row->recurringPayment === null
-            || $transaction->recurring_payment_id === null
-            || $transaction->recurring_payment_id === $row->recurringPayment->id;
+        $payment = $row->recurringPayment;
+
+        if ($payment === null || $transaction->recurring_payment_id === null) {
+            return true;
+        }
+
+        return $transaction->recurring_payment_id === $payment->id
+            && ($payment->frequency !== PaymentFrequency::Weekly || $this->isInSamePeriod($payment, $row, $transaction));
     }
 
     private function daysApart(PreviewRow $row, Transaction $transaction): int

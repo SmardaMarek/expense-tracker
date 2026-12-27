@@ -16,10 +16,22 @@ final readonly class RecurringState
         public int $paidAmount,
         public ?CarbonImmutable $dueDate,
         public ?CarbonImmutable $paidOn,
+        public int $dueCount,
+        public int $paidCount,
     ) {}
 
     public function expectedCost(): int
     {
-        return $this->status->isSettled() ? $this->paidAmount : $this->payment->amount;
+        return $this->paidAmount + $this->payment->amount * ($this->dueCount - $this->paidCount);
+    }
+
+    public function plannedAmount(): int
+    {
+        return $this->payment->amount * max(1, $this->dueCount);
+    }
+
+    public function isRepeated(): bool
+    {
+        return $this->dueCount > 1;
     }
 }

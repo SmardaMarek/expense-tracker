@@ -64,6 +64,15 @@ class OwnTransfersTest extends TestCase
         $this->assertSame(2, Transaction::query()->where('type', TransactionType::Transfer)->count());
     }
 
+    public function test_a_payment_to_an_own_account_with_an_iban_is_a_transfer(): void
+    {
+        BankAccount::factory()->create(['account_number' => 'LT121000011101001000']);
+
+        $this->import($this->personal, [$this->row(-500_000, '2026-10-05', 'LT12 1000 0111 0100 1000')]);
+
+        $this->assertSame(1, Transaction::query()->where('type', TransactionType::Transfer)->count());
+    }
+
     /**
      * @return array<string, array{bool}>
      */

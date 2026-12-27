@@ -29,8 +29,8 @@
                 <x-ui.field name="account_name" :label="__('Account name')" autocomplete="off" />
                 <x-ui.select name="owner" :label="__('Owner')" :options="$ownerOptions" />
                 <div>
-                    <x-ui.field name="account_number" :label="__('Account number')" autocomplete="off" inputmode="numeric" />
-                    <p class="mt-1 text-xs text-slate-500">{{ __('Format: prefix-number/bank code, e.g. 19-1234567899/0300 or 1234567899/0300.') }}</p>
+                    <x-ui.field name="account_number" :label="__('Account number or IBAN')" autocomplete="off" />
+                    <p class="mt-1 text-xs text-slate-500">{{ __('Czech number with the bank code, e.g. 1234567899/0300, or an IBAN (e.g. Revolut).') }}</p>
                 </div>
 
                 <div class="flex gap-3">

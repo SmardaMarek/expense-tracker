@@ -110,6 +110,43 @@ class RecurringOverviewTest extends TestCase
         $this->assertSame(RecurringStatus::Missing, $this->stateOf($rent, '2026-09')->status);
     }
 
+    public function test_a_weekly_payment_counts_its_paid_weeks(): void
+    {
+        $cleaning = RecurringPayment::factory()->weekly(5)->create();
+        foreach (['2026-10-02', '2026-10-08', '2026-10-19'] as $date) {
+            Transaction::factory()->forRecurring($cleaning)->on($date)->create(['amount' => -60_000]);
+        }
+
+        $state = $this->stateOf($cleaning);
+
+        $this->assertSame(RecurringStatus::Waiting, $state->status);
+        $this->assertSame([3, 5], [$state->paidCount, $state->dueCount]);
+        $this->assertSame('2026-10-23', $state->dueDate?->toDateString());
+        $this->assertSame(280_000, $state->expectedCost());
+        $this->assertSame(250_000, $state->plannedAmount());
+    }
+
+    public function test_a_weekly_payment_is_missing_when_any_past_week_is_unpaid(): void
+    {
+        $cleaning = RecurringPayment::factory()->weekly(5)->create();
+        Transaction::factory()->forRecurring($cleaning)->on('2026-10-16')->create();
+
+        $state = $this->stateOf($cleaning);
+
+        $this->assertSame(RecurringStatus::Missing, $state->status);
+        $this->assertSame('2026-10-02', $state->dueDate?->toDateString());
+    }
+
+    public function test_a_weekly_payment_is_paid_once_every_week_is(): void
+    {
+        $cleaning = RecurringPayment::factory()->weekly(5)->create();
+        foreach (['2026-10-02', '2026-10-09', '2026-10-16', '2026-10-23', '2026-10-30'] as $date) {
+            Transaction::factory()->forRecurring($cleaning)->on($date)->create();
+        }
+
+        $this->assertSame(RecurringStatus::Paid, $this->stateOf($cleaning)->status);
+    }
+
     public function test_archived_payments_are_left_out(): void
     {
         RecurringPayment::factory()->archived()->create();

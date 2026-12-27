@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Statements;
 
-use App\Banking\CzechAccountNumber;
+use App\Banking\AccountNumber;
 use Carbon\CarbonImmutable;
 
 final readonly class ParsedTransaction
@@ -27,6 +27,6 @@ final readonly class ParsedTransaction
     {
         return $this->counterpartyAccount === null
             ? null
-            : (CzechAccountNumber::parse($this->counterpartyAccount)?->toString() ?? $this->counterpartyAccount);
+            : (AccountNumber::normalize($this->counterpartyAccount) ?? $this->counterpartyAccount);
     }
 }

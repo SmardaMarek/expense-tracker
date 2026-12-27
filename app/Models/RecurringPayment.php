@@ -83,7 +83,7 @@ class RecurringPayment extends Model
 
     public function monthlyEquivalent(): int
     {
-        return (int) round($this->amount / $this->frequency->months());
+        return (int) round($this->amount * $this->frequency->paymentsPerYear() / 12);
     }
 
     protected function casts(): array

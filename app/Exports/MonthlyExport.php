@@ -121,8 +121,8 @@ final readonly class MonthlyExport
                 Workbook::text($state->payment->category?->name),
                 Workbook::text($state->payment->bankAccount->name),
                 Workbook::text($state->status->label()),
-                Workbook::amount($state->payment->amount),
-                Workbook::amount($state->status->isSettled() ? $state->paidAmount : null),
+                Workbook::amount($state->plannedAmount()),
+                Workbook::amount($state->paidCount > 0 ? $state->paidAmount : null),
             );
         }
     }
