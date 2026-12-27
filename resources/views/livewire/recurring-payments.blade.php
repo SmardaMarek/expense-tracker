@@ -40,12 +40,12 @@
                 @if ($form->frequency === 'weekly')
                     <div wire:key="due-weekday">
                         <x-ui.select name="form.due_day" :label="__('Day of the week')" :options="['' => __('— choose —')] + $weekdays" />
-                        <p class="mt-1 text-xs text-slate-500">{{ __('The day it is paid each week. Shown as missing 3 days after it.') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('The day it is paid each week.') }}</p>
                     </div>
                 @else
                     <div wire:key="due-day">
                         <x-ui.field name="form.due_day" type="number" min="1" max="31" :label="__('Due day (optional)')" />
-                        <p class="mt-1 text-xs text-slate-500">{{ __('Shown as missing 3 days after this day. Leave empty if it can be paid any time during the month.') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">{{ __('Helps to assign a payment made around the end of a month to the right month. It can stay empty.') }}</p>
                     </div>
                 @endif
                 <x-ui.select name="form.bank_account_id" :label="__('Paid from account')" :options="$accountOptions" />
@@ -70,13 +70,9 @@
             <span>{{ __('Fixed expenses per month') }}: <b class="font-mono text-slate-900">{{ \App\Money\Amount::format($monthlyExpenses) }}</b></span>
             <span>{{ __('Regular transfers per month') }}: <b class="font-mono text-slate-900">{{ \App\Money\Amount::format($monthlyTransfers) }}</b></span>
         </div>
-        <div class="flex flex-wrap gap-2">
-            @foreach ($statuses as $status)
-                @if ($statusCounts[$status->value] ?? 0)
-                    <x-recurring.status-badge :status="$status">{{ $status->label() }}: {{ $statusCounts[$status->value] }}</x-recurring.status-badge>
-                @endif
-            @endforeach
-        </div>
+        @if ($paidCount > 0)
+            <span class="text-sm font-medium text-emerald-700">{{ __('Paid') }}: {{ $paidCount }}</span>
+        @endif
     </x-ui.card>
 
     <x-ui.card :padded="false">
@@ -97,7 +93,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach ($states as $state)
                             @php($payment = $state->payment)
-                            <tr wire:key="recurring-{{ $payment->id }}" @class(['text-slate-400' => $state->status === \App\Enums\RecurringStatus::NotDue])>
+                            <tr wire:key="recurring-{{ $payment->id }}" @class(['text-slate-400' => ! $state->isDue()])>
                                 <td class="px-4 py-3">
                                     <div class="font-medium text-slate-900">{{ $payment->name }}</div>
                                     <div class="text-xs text-slate-500">
@@ -118,12 +114,12 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3">
-                                    <x-recurring.status-badge :status="$state->status" />
+                                    <x-recurring.status-badge :state="$state" />
                                     <div class="mt-0.5 text-xs text-slate-500"><x-recurring.state-detail :state="$state" /></div>
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex justify-end gap-1.5">
-                                        @if (in_array($state->status, [\App\Enums\RecurringStatus::Waiting, \App\Enums\RecurringStatus::Missing], true))
+                                        @if ($state->isDue() && ! $state->isPaid())
                                             <x-ui.icon-button icon="check" :label="__('Record payment')" wire:click="recordPayment({{ $payment->id }})" />
                                         @endif
                                         <x-ui.icon-button icon="edit" :label="__('Edit')" wire:click="edit({{ $payment->id }})" />

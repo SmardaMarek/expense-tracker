@@ -145,9 +145,9 @@ is never overwritten.
 - "Pravidelné platby" page: name, kind (expense or outgoing transfer), amount, frequency
   (weekly / monthly / quarterly / half-yearly / yearly), a payment month for quarterly and rarer ones,
   a day of the week for weekly ones (stored in `due_day` as 1–7),
-  optional end month, optional due day (missing 3 days after it), account, category, optional
+  optional end month, optional due day, account, category, optional
   recipient account and match text.
-- Monthly status per payment: paid (with the actual amount), waiting, missing, not due
+- Monthly status per payment: paid (with the actual amount) or not due
   (`App\Recurring\RecurringOverview`, `DueSchedule`). A payment up to 7 days early or late counts
   for the right month.
 - Linked by hand: "record payment" button, or the recurring payment field on a transaction.
@@ -182,7 +182,7 @@ is never overwritten.
 ## Milestone 4 — Reporting
 
 ### 4.1 Dashboard additions ✅
-- Fixed expenses, left after fixed costs, missing payments (3.1) and the top 10 merchants.
+- Fixed expenses, left after fixed costs and the top 10 merchants.
 
 ### 4.2 Excel export ✅
 - "Stáhnout Excel" on the dashboard (`App\Exports\MonthlyExport`, `openspout/openspout`): summary,

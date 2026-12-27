@@ -69,8 +69,8 @@ is reported on its own.
    with its bank row when the statement is imported, so it is never counted twice. A manual category change
    overrides the AI and is reused for later payments to the same recipient.
 5. **Monthly dashboard.** Total income, total expenses, balance, income by source, top spending
-   categories and merchants, fixed vs variable spending, money left after fixed costs, transfers
-   between accounts, and missing fixed payments.
+   categories and merchants, fixed vs variable spending, money left after fixed costs, and
+   transfers between accounts.
 6. **Excel export.** A monthly `.xlsx` report with fixed and variable costs in separate sections.
 
 ## Hidden payments
@@ -106,16 +106,17 @@ The user maintains a list of recurring payments ("Pravidelné platby"). Each ite
 - an expected amount
 - a frequency (weekly, monthly, quarterly, half-yearly, yearly); quarterly and rarer payments also
   have the month they are paid in; an optional end month
-- an optional due day (the payment shows as missing 3 days after it); without a due day it may be
-  paid any time in the month (typical for transfers). A weekly payment has a required day of the week
+- an optional due day, used to assign a payment made around the end of a month to the right month.
+  A weekly payment has a required day of the week
   instead and is expected on every such day of the month ("paid 2 of 4")
 - the account it is paid from, a category, an optional recipient account number (e.g. the
   landlord's) and optional match text (payee, variable symbol)
 
 Only **outgoing** payments are recurring payments. Incoming money is categorized normally.
 
-Each month every item has a status: paid (showing the amount actually paid), waiting, missing
-(deadline passed), or not due. A payment counts for the right month even when it is up
+Each month an item is marked as paid (showing the amount actually paid) or as not due. An unpaid item
+has no label: statements are imported after the month ends, so "waiting" or "missing" would say
+nothing useful. A payment counts for the right month even when it is up
 to a week early (rent for the 1st paid on the 29th) or late. A weekly payment counts for the week
 whose due day is at most 2 days ahead or 4 days back. The statement import links
 payments automatically; they can also be linked by hand ("record payment" or the recurring payment
@@ -124,7 +125,6 @@ field on a transaction).
 The list is the source of truth. It drives:
 - cheaper and more consistent categorization (see below)
 - the fixed vs variable split and the "left after fixed costs" figure
-- warnings when an expected payment is missing or its amount changed notably
 
 ## Categorization pipeline
 

@@ -158,7 +158,7 @@ class DashboardTest extends TestCase
             ->assertSee('Zbývá po fixních');
     }
 
-    public function test_the_recurring_card_lists_payments_due_this_month_with_status(): void
+    public function test_the_recurring_card_lists_payments_due_this_month_without_a_label_until_paid(): void
     {
         $this->travelTo('2026-10-20 12:00:00');
         $account = BankAccount::factory()->create();
@@ -167,7 +167,8 @@ class DashboardTest extends TestCase
 
         Livewire::test(Dashboard::class)
             ->assertSee('Pravidelné platby v měsíci')
-            ->assertSeeInOrder(['Nájem', 'Chybí'])
+            ->assertSee('Nájem')
+            ->assertDontSee('Zaplaceno')
             ->assertDontSee('Pojištění');
     }
 

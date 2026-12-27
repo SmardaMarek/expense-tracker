@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Enums\PaymentFrequency;
-use App\Enums\RecurringStatus;
 use App\Enums\TransactionKind;
 use App\Livewire\Concerns\NavigatesMonths;
 use App\Livewire\Forms\RecurringPaymentForm;
@@ -123,7 +122,7 @@ class RecurringPayments extends Component
             'hasAccounts' => BankAccount::query()->active()->exists(),
             'monthlyExpenses' => $active->where('kind', TransactionKind::Expense)->sum(fn (RecurringPayment $payment): int => $payment->monthlyEquivalent()),
             'monthlyTransfers' => $active->where('kind', TransactionKind::TransferOut)->sum(fn (RecurringPayment $payment): int => $payment->monthlyEquivalent()),
-            'statusCounts' => collect($states)->countBy(fn (RecurringState $state): string => $state->status->value)->all(),
+            'paidCount' => count(array_filter($states, fn (RecurringState $state): bool => $state->isPaid())),
             'kindOptions' => collect(RecurringPayment::KINDS)->mapWithKeys(fn (TransactionKind $kind): array => [$kind->value => $kind->label()])->all(),
             'monthOptions' => collect(range(1, 12))
                 ->mapWithKeys(fn (int $month): array => [$month => CarbonImmutable::create(2000, $month, 1)->locale(app()->getLocale())->isoFormat('MMMM')])
@@ -134,7 +133,6 @@ class RecurringPayments extends Component
             'frequencyOptions' => collect(PaymentFrequency::cases())->mapWithKeys(fn (PaymentFrequency $frequency): array => [$frequency->value => $frequency->label()])->all(),
             'accountOptions' => $this->accountOptions(),
             'categoryOptions' => $this->categoryOptions(),
-            'statuses' => [RecurringStatus::Paid, RecurringStatus::Waiting, RecurringStatus::Missing],
         ]);
     }
 

@@ -268,13 +268,16 @@ class RecurringPaymentsTest extends TestCase
             ->assertSee('Měsíc platby');
     }
 
-    public function test_it_shows_each_payment_with_its_status_for_the_month(): void
+    public function test_only_paid_payments_are_labelled(): void
     {
-        RecurringPayment::factory()->create(['name' => 'Nájem', 'due_day' => 1]);
-        RecurringPayment::factory()->create(['name' => 'Netflix', 'due_day' => 28]);
+        $netflix = RecurringPayment::factory()->create(['name' => 'Netflix', 'due_day' => 28]);
 
-        Livewire::test(RecurringPayments::class)
-            ->assertSeeInOrder(['Nájem', 'Chybí', 'Netflix', 'Čeká']);
+        $component = Livewire::test(RecurringPayments::class)
+            ->assertSee('Netflix')
+            ->assertDontSee('Zaplaceno');
+
+        Transaction::factory()->forRecurring($netflix)->on('2026-10-19')->create();
+        $component->call('$refresh')->assertSeeInOrder(['Zaplaceno: 1', 'Netflix', 'Zaplaceno', 'zaplaceno 19. 10.']);
     }
 
     public function test_recording_a_payment_creates_a_linked_transaction(): void

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Reports;
 
-use App\Enums\RecurringStatus;
 use App\Recurring\RecurringState;
 
 final readonly class MonthlySummaryData
@@ -41,7 +40,7 @@ final readonly class MonthlySummaryData
     {
         return array_values(array_filter(
             $this->recurring,
-            fn (RecurringState $state): bool => $state->status !== RecurringStatus::NotDue,
+            fn (RecurringState $state): bool => $state->isDue(),
         ));
     }
 

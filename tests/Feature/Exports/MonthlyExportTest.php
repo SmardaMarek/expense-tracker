@@ -105,7 +105,7 @@ class MonthlyExportTest extends TestCase
         $this->assertCount(1 + 3, $sheets['Transakce']);
     }
 
-    public function test_fixed_expenses_list_due_payments_with_their_status(): void
+    public function test_fixed_expenses_list_due_payments_with_the_paid_amount(): void
     {
         $this->seedHousehold();
         RecurringPayment::factory()->create(['name' => 'Internet', 'amount' => 50_000, 'due_day' => 28, 'bank_account_id' => $this->shared->id]);
@@ -115,10 +115,10 @@ class MonthlyExportTest extends TestCase
         $rows = $this->export()['Fixní výdaje'];
         $names = array_column($rows, 0);
 
-        $this->assertContains(['Internet', '', $this->shared->name, 'Čeká', 500, ''], $rows);
-        $this->assertContains(['Nájem bytu', 'Bydlení', $this->shared->name, 'Zaplaceno', 15_000, 15_500], $rows);
-        $this->assertEquals($this->summary()->fixedExpenses / 100, $rows[3][5]);
-        $this->assertEquals(16_000, $rows[3][5]);
+        $this->assertContains(['Internet', '', $this->shared->name, 500, ''], $rows);
+        $this->assertContains(['Nájem bytu', 'Bydlení', $this->shared->name, 15_000, 15_500], $rows);
+        $this->assertEquals($this->summary()->fixedExpenses / 100, $rows[3][4]);
+        $this->assertEquals(16_000, $rows[3][4]);
         $this->assertSame(['Pravidelný převod (není výdaj)', 'Na dovolenou'], array_slice($names, 4));
     }
 

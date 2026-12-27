@@ -87,7 +87,7 @@ final readonly class MonthlyExport
 
     private function writeFixedExpenses(Workbook $workbook, MonthlySummaryData $summary): void
     {
-        $workbook->sheet(__('Fixed expenses'), [34, 26, 26, 16, 18, 18]);
+        $workbook->sheet(__('Fixed expenses'), [34, 26, 26, 18, 18]);
 
         [$transfers, $expenses] = collect($summary->dueRecurring())
             ->partition(fn (RecurringState $state): bool => $state->payment->kind->isTransfer());
@@ -95,7 +95,6 @@ final readonly class MonthlyExport
         $this->writeRecurring($workbook, __('Recurring payment'), $expenses);
         $workbook->row(
             Workbook::text(__('Fixed expenses in total (paid, or expected while unpaid)'), bold: true),
-            Workbook::text(null),
             Workbook::text(null),
             Workbook::text(null),
             Workbook::text(null),
@@ -113,14 +112,13 @@ final readonly class MonthlyExport
      */
     private function writeRecurring(Workbook $workbook, string $heading, Collection $states): void
     {
-        $workbook->headings($heading, __('Category'), __('Bank account'), __('Status'), __('Expected'), __('Paid'));
+        $workbook->headings($heading, __('Category'), __('Bank account'), __('Expected'), __('Paid'));
 
         foreach ($states as $state) {
             $workbook->row(
                 Workbook::text($state->payment->name),
                 Workbook::text($state->payment->category?->name),
                 Workbook::text($state->payment->bankAccount->name),
-                Workbook::text($state->status->label()),
                 Workbook::amount($state->plannedAmount()),
                 Workbook::amount($state->paidCount > 0 ? $state->paidAmount : null),
             );
