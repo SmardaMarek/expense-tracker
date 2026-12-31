@@ -15,6 +15,8 @@ final readonly class DueSchedule
 
     private const WEEKLY_LATE_PAYMENT_DAYS = 4;
 
+    private const MAX_MONTHS_OFF_BEFORE_START = 1;
+
     private CarbonImmutable $startMonth;
 
     private ?CarbonImmutable $endMonth;
@@ -112,6 +114,20 @@ final readonly class DueSchedule
         }
 
         return null;
+    }
+
+    public function periodEvenBeforeStart(CarbonImmutable $date): ?CarbonImmutable
+    {
+        $interval = $this->frequency->months();
+        $monthsBeforeStart = max(0, $this->monthsBetween($date, $this->startMonth));
+        $earlierStart = $this->startMonth->subMonthsNoOverflow((intdiv($monthsBeforeStart, $interval) + 2) * $interval);
+        $period = (new self($earlierStart, $this->endMonth, $this->frequency, $this->dueDay))->periodFor($date);
+
+        if ($period === null || $period->gte($this->startMonth)) {
+            return $period;
+        }
+
+        return abs($this->monthsBetween($period, $date)) <= self::MAX_MONTHS_OFF_BEFORE_START ? $period : null;
     }
 
     private function weeklyPeriodFor(CarbonImmutable $date): ?CarbonImmutable

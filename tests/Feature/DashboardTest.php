@@ -183,6 +183,49 @@ class DashboardTest extends TestCase
             ->assertSeeInOrder(['Elektřina', 'zaplaceno 15. 10.', Amount::format(340_000), Amount::format(300_000), 'Zaplaceno']);
     }
 
+    public function test_switching_to_the_year_and_back_keeps_the_month_and_the_filters(): void
+    {
+        $account = BankAccount::factory()->create();
+        Transaction::factory()->forAccount($account)->on('2026-10-05')->create();
+
+        Livewire::test(Dashboard::class)
+            ->set('month', '2026-10')
+            ->set('account', (string) $account->id)
+            ->assertSee('Stáhnout Excel')
+            ->call('showPeriod', 'year')
+            ->assertSet('year', '2026')
+            ->assertSet('account', (string) $account->id)
+            ->assertSee('Měsíc po měsíci')
+            ->assertDontSee('Stáhnout Excel')
+            ->call('showPeriod', 'month')
+            ->assertSet('month', '2026-10')
+            ->assertSee('říjen 2026')
+            ->assertDontSee('Měsíc po měsíci');
+    }
+
+    public function test_returning_from_another_year_opens_its_latest_month_with_transactions(): void
+    {
+        $this->travelTo('2027-02-10 12:00:00');
+        $account = BankAccount::factory()->create();
+        Transaction::factory()->forAccount($account)->on('2026-11-05')->create();
+        Transaction::factory()->forAccount($account)->on('2027-01-05')->create();
+
+        Livewire::test(Dashboard::class)
+            ->call('showPeriod', 'year')
+            ->call('previousYear')
+            ->assertSet('year', '2026')
+            ->call('showPeriod', 'month')
+            ->assertSet('month', '2026-11');
+    }
+
+    public function test_the_year_can_be_opened_from_a_link_and_an_unknown_period_shows_the_month(): void
+    {
+        BankAccount::factory()->create();
+
+        $this->get(route('dashboard', ['period' => 'year', 'year' => '2025']))->assertSee('2025')->assertSee('V tomto roce nejsou žádné transakce.');
+        $this->get(route('dashboard', ['period' => 'day']))->assertSee('Stáhnout Excel');
+    }
+
     public function test_it_lists_the_largest_recipients_without_hidden_payments(): void
     {
         $this->travelTo('2026-10-15 12:00:00');

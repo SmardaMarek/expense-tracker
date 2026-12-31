@@ -13,11 +13,18 @@
             @if (session('categorized'))
                 <p class="mt-1">{{ session('categorized') }}</p>
             @endif
+            @if (session('backup_folder'))
+                <p class="mt-1">{{ __('Data backed up to :folder.', ['folder' => session('backup_folder')]) }}</p>
+            @endif
         </x-ui.alert>
     @endif
 
     @if (session('categorization_failure'))
         <x-ui.alert variant="warning">{{ session('categorization_failure') }}</x-ui.alert>
+    @endif
+
+    @if (session('backup_failure'))
+        <x-ui.alert variant="warning">{{ __('The import succeeded, but the backup to :folder failed. Check that the disk is connected.', ['folder' => session('backup_failure')]) }}</x-ui.alert>
     @endif
 
     @if ($failure)

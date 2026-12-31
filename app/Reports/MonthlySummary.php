@@ -38,8 +38,8 @@ final class MonthlySummary
         $currentMonth = $byMonth->get($month->format(self::MONTH_KEY), collect());
 
         $current = Totals::of($currentMonth);
-        $expenseCategories = $this->categoryAmounts($currentMonth, TransactionType::Expense);
-        $incomeCategories = $this->categoryAmounts($currentMonth, TransactionType::Income);
+        $expenseCategories = CategoryAmount::listOf($currentMonth, TransactionType::Expense);
+        $incomeCategories = CategoryAmount::listOf($currentMonth, TransactionType::Income);
 
         $recurring = $this->recurringOverview->forMonth($month, $filter);
 
@@ -55,36 +55,9 @@ final class MonthlySummary
             recurring: $recurring,
             fixedExpenses: $this->recurringOverview->fixedExpenses($recurring),
             previousFixedExpenses: $this->recurringOverview->fixedExpenses($this->recurringOverview->forMonth($month->subMonth(), $filter)),
-            variableExpenseCategories: $this->categoryAmounts($currentMonth->whereNull('recurring_payment_id'), TransactionType::Expense),
+            variableExpenseCategories: CategoryAmount::listOf($currentMonth->whereNull('recurring_payment_id'), TransactionType::Expense),
             topMerchants: TopMerchants::of($currentMonth),
         );
-    }
-
-    /**
-     * @param  Collection<int, Transaction>  $transactions
-     * @return list<CategoryAmount>
-     */
-    private function categoryAmounts(Collection $transactions, TransactionType $type): array
-    {
-        $ofType = $transactions->filter(fn (Transaction $transaction): bool => $transaction->type === $type);
-        $total = abs((int) $ofType->sum('amount'));
-
-        return $ofType
-            ->groupBy(fn (Transaction $transaction): int => $transaction->category_id ?? 0)
-            ->map(function (Collection $group) use ($total): CategoryAmount {
-                $first = $group->first();
-                $amount = abs((int) $group->sum('amount'));
-
-                return new CategoryAmount(
-                    $first?->category_id,
-                    $first?->category->name ?? __('Uncategorized'),
-                    $amount,
-                    $total > 0 ? $amount / $total : 0.0,
-                );
-            })
-            ->sortByDesc(fn (CategoryAmount $row): int => $row->amount)
-            ->values()
-            ->all();
     }
 
     /**

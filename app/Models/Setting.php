@@ -12,6 +12,8 @@ class Setting extends Model
 {
     public const HIDDEN_PAYMENTS_PIN = 'hidden_payments_pin';
 
+    public const DISMISSED_SUGGESTIONS = 'dismissed_recurring_suggestions';
+
     public $incrementing = false;
 
     protected $primaryKey = 'key';

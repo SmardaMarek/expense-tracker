@@ -64,6 +64,32 @@
         </x-ui.card>
     @endif
 
+    @if ($suggestions !== [])
+        <x-ui.card :padded="false">
+            <div class="border-b border-slate-200 px-4 py-3">
+                <h2 class="font-semibold">{{ __('These look like recurring payments') }}</h2>
+                <p class="text-xs text-slate-500">{{ __('Found in your transactions by a regular interval and a similar amount.') }}</p>
+            </div>
+            <ul class="divide-y divide-slate-100 text-sm">
+                @foreach ($suggestions as $suggestion)
+                    <li wire:key="suggestion-{{ $suggestion->key }}" class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                        <div class="min-w-0">
+                            <div class="truncate font-medium text-slate-900">{{ $suggestion->name }}</div>
+                            <div class="text-xs text-slate-500">
+                                {{ $suggestion->frequency->label() }} · {{ trans_choice(':count payment|:count payments', $suggestion->payments) }} · {{ $suggestion->latest->bankAccount->name }}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="whitespace-nowrap font-mono text-slate-700">{{ \App\Money\Amount::format($suggestion->amount()) }}</span>
+                            <x-ui.button type="button" size="sm" wire:click="acceptSuggestion('{{ $suggestion->key }}')">{{ __('Add') }}</x-ui.button>
+                            <x-ui.button type="button" size="sm" variant="secondary" wire:click="dismissSuggestion('{{ $suggestion->key }}')">{{ __('Do not suggest') }}</x-ui.button>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </x-ui.card>
+    @endif
+
     <x-ui.card class="flex flex-wrap items-center justify-between gap-4">
         <x-ui.month-nav :label="$monthLabel" />
         <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">

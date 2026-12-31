@@ -196,6 +196,19 @@ is never overwritten.
 - Optional PIN for revealing hidden payments (`PinGuard`), checked on the server.
 - "Záloha dat" in Settings downloads a consistent copy of the database (`DatabaseSnapshot`).
 
+### 4.5 Automatic backup ✅
+- After every import a copy is saved to the folder in `BACKUP_FOLDER` (`.env`), ideally on another
+  disk; the last 24 are kept (`App\Backup\AutomaticBackup`). A failed backup only shows a warning.
+  Empty `BACKUP_FOLDER` turns it off.
+
+### 4.6 Year view ✅
+- Month / year switch on the dashboard; the filters stay when switching (`App\Reports\YearlySummary`).
+- The Excel export covers a month only, so the button is hidden in the year view.
+
+### 4.7 Recurring payments from history ✅
+- `App\Recurring\PastPayments` links earlier payments when an item is added or its recognition changes.
+- `App\Recurring\RecurringSuggestions` finds weekly to yearly payments that are not on the list yet.
+
 ---
 
 ## Later (out of scope for v1)

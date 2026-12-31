@@ -76,6 +76,8 @@ class RecurringPayment extends Model
         $query->whereNotNull('archived_at');
     }
 
+    public const MATCHED_FIELDS = ['name', 'kind', 'amount', 'frequency', 'due_day', 'bank_account_id', 'counterparty_account', 'match_text'];
+
     public function schedule(): DueSchedule
     {
         return new DueSchedule($this->start_month->toImmutable(), $this->end_month?->toImmutable(), $this->frequency, $this->due_day);

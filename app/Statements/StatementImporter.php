@@ -7,8 +7,10 @@ namespace App\Statements;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionType;
 use App\Models\BankAccount;
+use App\Models\RecurringPayment;
 use App\Models\StatementImport;
 use App\Models\Transaction;
+use App\Recurring\PastPayments;
 use App\Recurring\PaymentCandidate;
 use App\Recurring\RecurringMatcher;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,7 @@ final class StatementImporter
         private readonly RecurringMatcher $recurringMatcher,
         private readonly ManualPayments $manualPayments,
         private readonly OwnTransfers $ownTransfers,
+        private readonly PastPayments $pastPayments,
     ) {}
 
     public function preview(ParsedStatement $statement): ImportPreview
@@ -83,6 +86,13 @@ final class StatementImporter
                     Transaction::query()->create($attributes + ['source' => TransactionSource::Import]);
                 }
             }
+
+            collect($preview->rows)
+                ->reject(fn (PreviewRow $row): bool => $row->duplicate)
+                ->map(fn (PreviewRow $row): ?RecurringPayment => $row->recurringPayment)
+                ->filter()
+                ->unique('id')
+                ->each($this->pastPayments->startWithFirstPayment(...));
 
             return $import;
         });

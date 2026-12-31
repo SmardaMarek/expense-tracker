@@ -60,7 +60,7 @@ final class RecurringMatcher
 
         foreach ($payments as $payment) {
             $difference = abs(abs($candidate->amount) - $payment->amount);
-            $period = $payment->schedule()->periodFor($candidate->date);
+            $period = $payment->schedule()->periodEvenBeforeStart($candidate->date);
 
             if ($period === null
                 || $difference * 100 > $payment->amount * self::MAX_AMOUNT_DIFFERENCE_PERCENT
@@ -128,7 +128,7 @@ final class RecurringMatcher
             ->get(['id', 'recurring_payment_id', 'booked_on'])
             ->each(function (Transaction $transaction) use ($byId, &$slots): void {
                 $payment = $byId->get($transaction->recurring_payment_id);
-                $period = $payment->schedule()->periodFor($transaction->booked_on->toImmutable());
+                $period = $payment->schedule()->periodEvenBeforeStart($transaction->booked_on->toImmutable());
 
                 if ($period !== null) {
                     $slots[RecurringMatch::slotOf($payment, $period)] = true;

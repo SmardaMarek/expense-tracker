@@ -10,6 +10,7 @@ use App\Enums\TransactionKind;
 use App\Models\Category;
 use App\Models\RecurringPayment;
 use App\Money\Amount;
+use App\Recurring\RecurringSuggestion;
 use App\Rules\ValidAmount;
 use App\Transactions\TransactionFilter;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,8 @@ class RecurringPaymentForm extends Form
     private const MONTH_FORMAT = 'Y-m';
 
     private const MONTHS_IN_YEAR = 12;
+
+    private const MAX_NAME_LENGTH = 100;
 
     public ?int $payment_id = null;
 
@@ -64,6 +67,22 @@ class RecurringPaymentForm extends Form
         $this->category_id = (string) ($payment->category_id ?? '');
         $this->counterparty_account = $payment->counterparty_account ?? '';
         $this->match_text = $payment->match_text ?? '';
+    }
+
+    public function fillFromSuggestion(RecurringSuggestion $suggestion): void
+    {
+        $latest = $suggestion->latest;
+
+        $this->name = mb_substr($suggestion->name, 0, self::MAX_NAME_LENGTH);
+        $this->kind = $latest->kind()->value;
+        $this->amount = Amount::toInput($suggestion->amount());
+        $this->frequency = $suggestion->frequency->value;
+        $this->payment_month = (string) $latest->booked_on->month;
+        $this->due_day = (string) $suggestion->dueDay;
+        $this->bank_account_id = (string) $latest->bank_account_id;
+        $this->category_id = $latest->category?->archived_at === null ? (string) ($latest->category_id ?? '') : '';
+        $this->counterparty_account = $latest->is_card_payment ? '' : ($latest->counterparty_account ?? '');
+        $this->match_text = $suggestion->matchText ?? '';
     }
 
     public function save(): RecurringPayment
@@ -111,7 +130,7 @@ class RecurringPaymentForm extends Form
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:'.self::MAX_NAME_LENGTH],
             'kind' => ['required', Rule::in(array_map(fn (TransactionKind $kind): string => $kind->value, RecurringPayment::KINDS))],
             'amount' => ['required', 'string', new ValidAmount],
             'frequency' => ['required', Rule::enum(PaymentFrequency::class)],

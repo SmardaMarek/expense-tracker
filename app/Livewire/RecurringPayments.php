@@ -11,8 +11,10 @@ use App\Livewire\Forms\RecurringPaymentForm;
 use App\Models\BankAccount;
 use App\Models\Category;
 use App\Models\RecurringPayment;
+use App\Recurring\PastPayments;
 use App\Recurring\RecordPayment;
 use App\Recurring\RecurringOverview;
+use App\Recurring\RecurringSuggestions;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
@@ -58,12 +60,34 @@ class RecurringPayments extends Component
         }
     }
 
-    public function save(): void
+    public function acceptSuggestion(string $key, RecurringSuggestions $suggestions): void
     {
-        $this->form->save();
+        $suggestion = $suggestions->find($key);
+
+        if ($suggestion === null) {
+            return;
+        }
 
         $this->closeForm();
-        session()->flash('status', __('Recurring payment saved.'));
+        $this->form->fillFromSuggestion($suggestion);
+        $this->form->context_month = $this->selectedMonth()->format('Y-m');
+        $this->form_open = true;
+    }
+
+    public function dismissSuggestion(string $key, RecurringSuggestions $suggestions): void
+    {
+        $suggestions->dismiss($key);
+    }
+
+    public function save(PastPayments $pastPayments): void
+    {
+        $payment = $this->form->save();
+        $linked = $payment->wasRecentlyCreated || $payment->wasChanged(RecurringPayment::MATCHED_FIELDS) ? $pastPayments->link($payment) : 0;
+
+        $this->closeForm();
+        session()->flash('status', $linked > 0
+            ? __('Recurring payment saved. Earlier payments linked: :count.', ['count' => $linked])
+            : __('Recurring payment saved.'));
     }
 
     public function closeForm(): void
@@ -109,13 +133,14 @@ class RecurringPayments extends Component
         }
     }
 
-    public function render(RecurringOverview $overview): View
+    public function render(RecurringOverview $overview, RecurringSuggestions $suggestions): View
     {
         $states = $overview->forMonth($this->selectedMonth());
         $active = RecurringPayment::query()->active()->get();
 
         return view('livewire.recurring-payments', [
             'states' => $states,
+            'suggestions' => $this->form_open ? [] : $suggestions->all(),
             'archivedPayments' => RecurringPayment::query()->archived()->with(['bankAccount', 'category'])->get()->sortByLocale('name'),
             'monthLabel' => $this->monthLabel(),
             'hasAccounts' => BankAccount::query()->active()->exists(),

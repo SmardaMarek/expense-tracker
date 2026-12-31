@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Statements;
 
+use App\Backup\DatabaseSnapshot;
 use App\Livewire\StatementImports;
 use App\Models\BankAccount;
 use App\Models\Category;
@@ -14,7 +15,11 @@ use App\Statements\PdfTextExtractor;
 use App\Statements\StatementException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -77,6 +82,56 @@ class StatementImportPageTest extends TestCase
 
         $this->assertDatabaseCount('transactions', 6);
         $this->assertDatabaseCount('statement_imports', 1);
+    }
+
+    public function test_importing_an_older_statement_moves_the_start_of_a_recurring_payment(): void
+    {
+        $account = BankAccount::factory()->create(['account_number' => '123456789/0300']);
+        $rent = RecurringPayment::factory()->create([
+            'match_text' => 'najem', 'bank_account_id' => $account->id, 'amount' => 150_000, 'due_day' => 1, 'start_month' => '2026-12-01',
+        ]);
+        $this->fakeStatementText($this->fixture());
+
+        Livewire::test(StatementImports::class)->set('statement', $this->pdf())->call('import');
+
+        $this->assertSame(1, $rent->transactions()->count());
+        $this->assertSame('2026-09-01', $rent->refresh()->start_month->toDateString());
+    }
+
+    public function test_the_import_is_followed_by_a_backup(): void
+    {
+        $root = sys_get_temp_dir().'/import-backup-'.Str::uuid();
+        File::makeDirectory($root);
+        File::put($root.'/source.sqlite', '');
+        config([
+            'backup.folder' => $root.'/copies',
+            'database.connections.import_backup' => ['driver' => 'sqlite', 'database' => $root.'/source.sqlite', 'prefix' => ''],
+        ]);
+        DB::connection('import_backup')->statement('create table payments (id integer primary key)');
+        $this->app->bind(DatabaseSnapshot::class, fn (): DatabaseSnapshot => new DatabaseSnapshot(DB::connection('import_backup')));
+        BankAccount::factory()->create(['account_number' => '123456789/0300']);
+        $this->fakeStatementText($this->fixture());
+
+        Livewire::test(StatementImports::class)->set('statement', $this->pdf())->call('import')
+            ->assertSee("Data jsou zálohovaná do {$root}/copies.");
+
+        $this->assertCount(1, File::files($root.'/copies'));
+        DB::purge('import_backup');
+        File::deleteDirectory($root);
+    }
+
+    public function test_the_import_succeeds_when_the_backup_fails(): void
+    {
+        config(['backup.folder' => base_path('composer.json')]);
+        Exceptions::fake();
+        BankAccount::factory()->create(['account_number' => '123456789/0300']);
+        $this->fakeStatementText($this->fixture());
+
+        Livewire::test(StatementImports::class)->set('statement', $this->pdf())->call('import')
+            ->assertSee('Importováno transakcí: 6')
+            ->assertSee('se nepovedla');
+
+        $this->assertDatabaseCount('transactions', 6);
     }
 
     public function test_importing_categorizes_card_payments_with_ai(): void

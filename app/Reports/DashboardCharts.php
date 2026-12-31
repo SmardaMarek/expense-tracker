@@ -13,34 +13,36 @@ final readonly class DashboardCharts
     public function __construct(private TransactionFilter $filter) {}
 
     /**
+     * @param  list<CategoryAmount>  $categories
      * @return array{total: int, totalLabel: string, items: list<array{name: string, value: int, url: string|null}>}
      */
-    public function expenseDonut(MonthlySummaryData $summary): array
+    public function expenseDonut(array $categories, int $total, bool $linked = true): array
     {
         $items = [];
         $other = 0;
 
-        foreach ($summary->expenseCategories as $index => $row) {
+        foreach ($categories as $index => $row) {
             if ($index >= self::DONUT_SLICES) {
                 $other += $row->amount;
 
                 continue;
             }
 
-            $items[] = ['name' => $row->name, 'value' => $row->amount, 'url' => $this->categoryUrl($row->categoryId)];
+            $items[] = ['name' => $row->name, 'value' => $row->amount, 'url' => $linked ? $this->categoryUrl($row->categoryId) : null];
         }
 
         if ($other > 0) {
             $items[] = ['name' => __('Other expenses'), 'value' => $other, 'url' => null];
         }
 
-        return ['total' => $summary->current->expenses, 'totalLabel' => __('Expenses'), 'items' => $items];
+        return ['total' => $total, 'totalLabel' => __('Expenses'), 'items' => $items];
     }
 
     /**
+     * @param  list<TrendPoint>  $points
      * @return array{labels: list<string>, series: list<array{key: string, name: string, values: list<int>}>}
      */
-    public function trend(MonthlySummaryData $summary): array
+    public function trend(array $points): array
     {
         $series = [
             'income' => __('Incomes'),
@@ -50,11 +52,11 @@ final readonly class DashboardCharts
         ];
 
         return [
-            'labels' => array_map(fn (TrendPoint $point): string => $point->label, $summary->trend),
+            'labels' => array_map(fn (TrendPoint $point): string => $point->label, $points),
             'series' => array_map(fn (string $key, string $name): array => [
                 'key' => $key,
                 'name' => $name,
-                'values' => array_map(fn (TrendPoint $point): int => $point->totals->{$key}, $summary->trend),
+                'values' => array_map(fn (TrendPoint $point): int => $point->totals->{$key}, $points),
             ], array_keys($series), $series),
         ];
     }

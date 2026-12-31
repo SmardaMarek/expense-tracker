@@ -71,6 +71,10 @@ is reported on its own.
 5. **Monthly dashboard.** Total income, total expenses, balance, income by source, top spending
    categories and merchants, fixed vs variable spending, money left after fixed costs, and
    transfers between accounts.
+   A **month / year switch** on the same page shows the year, which has its own calculation: totals for the year, averages over finished
+   months with transactions only (an unfinished or missing month would distort them), the cost of each
+   category and recurring payment a year, and the largest one-off expenses. Hidden payments count in the
+   totals but are never named.
 6. **Excel export.** A monthly `.xlsx` report with fixed and variable costs in separate sections.
 
 ## Hidden payments
@@ -111,6 +115,11 @@ The user maintains a list of recurring payments ("Pravidelné platby"). Each ite
   instead and is expected on every such day of the month
 - the account it is paid from, a category, an optional recipient account number (e.g. the
   landlord's) and optional match text (payee, variable symbol)
+
+Adding an item also links earlier payments that fit it, and the item then starts with the first of
+them; importing an older statement moves the start the same way. A category chosen by the user is
+never replaced. The app suggests items it finds in the transactions (regular interval, similar
+amount); a suggestion can be accepted or dismissed for good. Hidden payments are never suggested.
 
 Only **outgoing** payments are recurring payments. Incoming money is categorized normally.
 

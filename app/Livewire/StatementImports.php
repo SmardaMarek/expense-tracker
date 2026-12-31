@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Backup\AutomaticBackup;
 use App\Categorization\TransactionCategorizer;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionType;
@@ -79,7 +80,7 @@ class StatementImports extends Component
         }
     }
 
-    public function import(StatementReader $reader, StatementImporter $importer, TransactionCategorizer $categorizer): void
+    public function import(StatementReader $reader, StatementImporter $importer, TransactionCategorizer $categorizer, AutomaticBackup $backup): void
     {
         if ($this->statement === null) {
             return;
@@ -107,6 +108,10 @@ class StatementImports extends Component
         $result = $categorizer->categorize(Transaction::query()->where('statement_import_id', $import->id));
         session()->flash('categorized', $result->summary());
         session()->flash('categorization_failure', $result->failure);
+
+        if ($backup->folder() !== null) {
+            session()->flash($backup->run() ? 'backup_folder' : 'backup_failure', $backup->folder());
+        }
     }
 
     public function deleteImport(int $id, StatementImporter $importer): void
